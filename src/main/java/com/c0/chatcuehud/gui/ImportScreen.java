@@ -172,8 +172,8 @@ public class ImportScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
+    protected void frame(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.frame(g, mouseX, mouseY);
         // 名前は打つたびに変わるので、ラベル一覧ではなく毎フレーム判定して出す。
         if (invalidY >= 0 && !nameUsable(name)) {
             g.text(font, Component.translatable("chatcuehud.import.name.invalid").getString(), invalidX, invalidY, RED);

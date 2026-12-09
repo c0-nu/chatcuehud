@@ -8,7 +8,6 @@ import com.c0.chatcuehud.config.Profile;
 import com.c0.chatcuehud.share.Incoming;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -128,7 +127,7 @@ public class ProfilesScreen extends BaseScreen {
             rebuildWidgets();
         });
         button(tr("profiles.folder"), tr("profiles.folder.tip"), x0 + fw + 2, by, fw,
-                b -> Util.getPlatform().openPath(ConfigManager.dir()));
+                b -> com.c0.chatcuehud.platform.OpenPath.apply(ConfigManager.dir()));
         button(tr("profiles.trash"), tr("profiles.trash.tip"), x0 + (fw + 2) * 2, by, fw,
                 b -> minecraft.gui.setScreen(new TrashScreen(this)));
         button(tr("profiles.online"), tr("profiles.online.tip"), x0 + (fw + 2) * 3, by, fw,

@@ -1,10 +1,11 @@
 # Changelog / 変更履歴
 
-## 0.4.0 (Minecraft 26.2, Fabric)
+## 0.4.0 (Minecraft 26.2 / 26.3 / 26.4, Fabric)
 
 ### English
 
 **New**
+- Minecraft 26.3 and 26.4 support (one jar per Minecraft version).
 - Online profiles: browse the shared collection on GitHub (c0-nu/chatcuehud-profiles) and add or
   update profiles from the game. It asks before the first connection, connects only when you open
   the screen or press Reload, and every profile goes through the import check. Updates replace the
@@ -34,6 +35,7 @@
 ### 日本語
 
 **追加**
+- Minecraft 26.3・26.4 に対応（Minecraft の版ごとに別の jar）。
 - オンラインのプロファイル: GitHub のプロファイル集（c0-nu/chatcuehud-profiles）を見て、ゲーム内から追加・更新。
   最初の接続の前に確認が出て、接続するのは画面を開いたときと「再読み込み」のときだけ。どれも読み込み確認を通ります。
   更新は今のものをゴミ箱へ移して置き換え、ON/OFF は残ります。手元で編集していれば両方残すこともできます。

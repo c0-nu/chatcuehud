@@ -162,7 +162,7 @@ public class CatalogScreen extends BaseScreen {
             rebuildWidgets();
         });
         button(tr("catalog.repository"), tr("catalog.repository.tip"), x0 + bw + 2, by, bw,
-                ConfirmLinkScreen.confirmLink(this, REPOSITORY));
+                ConfirmLinkScreen.confirmLink(this, java.net.URI.create(REPOSITORY)));
         button(tr("rules.back"), x0 + (bw + 2) * 2, by, bw, b -> onClose());
     }
 
@@ -225,7 +225,7 @@ public class CatalogScreen extends BaseScreen {
         });
         reload.active = canReload && busy == null;
         button(tr("catalog.repository"), tr("catalog.repository.tip"), x0 + bw + 2, by, bw,
-                ConfirmLinkScreen.confirmLink(this, REPOSITORY));
+                ConfirmLinkScreen.confirmLink(this, java.net.URI.create(REPOSITORY)));
         button(tr("rules.back"), x0 + (bw + 2) * 2, by, bw, b -> onClose());
     }
 

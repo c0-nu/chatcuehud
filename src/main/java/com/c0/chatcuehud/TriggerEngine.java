@@ -8,7 +8,6 @@ import com.c0.chatcuehud.config.Profile;
 import com.c0.chatcuehud.config.Rule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -269,7 +268,7 @@ public final class TriggerEngine {
         }
         SoundEvent event = BuiltInRegistries.SOUND_EVENT.getOptional(sid)
                 .orElseGet(() -> SoundEvent.createVariableRangeEvent(sid)); // allows resource-pack sounds
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+        com.c0.chatcuehud.platform.PlayUiSound.apply(event, pitch, volume);
     }
 
     /** Editor's tester (game thread, one rule): returns the captures or null. */

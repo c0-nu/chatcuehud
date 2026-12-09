@@ -6,8 +6,30 @@ plugins {
 version = project.mod_version
 group = project.maven_group
 
+// Minecraft の版ごとの値（versions/<版>.properties）。./gradlew build -Pmc=26.3 のように選ぶ。
+// 版ごとに違うコードは src/mc/<版>/main・gametest に置く（版ごとに全部そろえ、同じ中身でも版をまたいで共有しない）。
+// 共通のコードは src/main・src/gametest のまま。
+def mcVersions = file("versions").listFiles().findAll { it.name.endsWith(".properties") }
+        .collect { it.name - ".properties" }.sort()
+def mc = project.property("mc").toString()
+if (!(mc in mcVersions)) throw new GradleException("Unknown -Pmc=${mc}. Known: ${mcVersions}")
+def mcProps = new Properties()
+file("versions/${mc}.properties").withInputStream { mcProps.load(it) }
+mcProps.each { k, v -> ext.set(k.toString(), v.toString()) }
+
 base {
-    archivesName = project.archives_base_name
+    archivesName = "chatcuehud-fabric-${project.minecraft_version}"
+}
+
+sourceSets {
+    main {
+        java.srcDir "src/mc/${project.minecraft_version}/main/java"
+    }
+}
+
+// CI が版の一覧を読むためのタスク（.github/workflows/*.yml）
+tasks.register("printMcVersions") {
+    doLast { println mcVersions.join(" ") }
 }
 
 repositories {
@@ -41,8 +63,9 @@ test {
 
 processResources {
     inputs.property "version", project.version
+    inputs.property "minecraftRange", project.minecraft_range
     filesMatching("fabric.mod.json") {
-        expand "version": inputs.properties.version
+        expand "version": inputs.properties.version, "minecraftRange": inputs.properties.minecraftRange
     }
 }
 
@@ -76,6 +99,13 @@ fabricApi {
     }
 }
 
+sourceSets {
+    gametest {
+        java.srcDir "src/mc/${project.minecraft_version}/gametest/java"
+        resources.srcDir "src/mc/${project.minecraft_version}/gametest/resources"
+    }
+}
+
 // Test window is hidden by default (see HiddenWindowMixin). ./gradlew runClientGameTest -Pvisible shows it.
 tasks.named("runClientGameTest") {
     jvmArgs "-Dchatcue.examples=${project.file('examples').absolutePath}"
@@ -83,6 +113,7 @@ tasks.named("runClientGameTest") {
     // オンラインの一覧は GitHub ではなく、テストが立てる手元のサーバーから取る。
     jvmArgs "-Dchatcue.catalog=http://127.0.0.1:47831/"
     if (project.hasProperty("visible")) jvmArgs "-Dchatcue.test.visible=true"
+    if (project.hasProperty("lang")) jvmArgs "-Dchatcue.test.lang=${project.property('lang')}"
     doFirst {
         // Old (v0.2, "chattrigger") settings, to check they are carried over.
         def old = file("build/run/clientGameTest/config/chattrigger")

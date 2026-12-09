@@ -21,15 +21,16 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.util.Util;
 
 import java.util.List;
 import java.util.Locale;
@@ -46,21 +47,35 @@ public final class Commands {
             "top_left", "top_right", "bottom_left", "bottom_right");
 
     private static final SuggestionProvider<FabricClientCommandSource> PROFILES = (c, b) ->
-            SharedSuggestionProvider.suggest(ConfigManager.names().stream().map(Commands::quote), b);
+            suggest(ConfigManager.names().stream().map(Commands::quote), b);
     private static final SuggestionProvider<FabricClientCommandSource> RULES = (c, b) -> {
         Profile p = ConfigManager.profile(StringArgumentType.getString(c, "profile"));
-        return SharedSuggestionProvider.suggest(p == null ? Stream.empty() : p.rules.stream().map(r -> quote(r.name)), b);
+        return suggest(p == null ? Stream.empty() : p.rules.stream().map(r -> quote(r.name)), b);
     };
     private static final SuggestionProvider<FabricClientCommandSource> TRASHED = (c, b) ->
-            SharedSuggestionProvider.suggest(ConfigManager.trashEntries().stream().map(e -> quote(e.profile())).distinct(), b);
+            suggest(ConfigManager.trashEntries().stream().map(e -> quote(e.profile())).distinct(), b);
     private static final SuggestionProvider<FabricClientCommandSource> FIELDS = (c, b) ->
-            SharedSuggestionProvider.suggest(Fields.names(), b);
+            suggest(Fields.names(), b);
     private static final SuggestionProvider<FabricClientCommandSource> ANCHOR = (c, b) ->
-            SharedSuggestionProvider.suggest(ANCHORS, b);
+            suggest(ANCHORS, b);
 
     private static final int HELP_LINES = 7;
 
     private Commands() {}
+
+    /**
+     * 打ちかけの文字で始まる候補だけを出す（大文字小文字は区別しない）。
+     * 26.4 で SharedSuggestionProvider が無くなったので、版によらない形で自前に持つ。
+     */
+    private static CompletableFuture<Suggestions> suggest(Stream<String> candidates, SuggestionsBuilder b) {
+        String typed = b.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        candidates.filter(c -> c.toLowerCase(java.util.Locale.ROOT).startsWith(typed)).forEach(b::suggest);
+        return b.buildFuture();
+    }
+
+    private static CompletableFuture<Suggestions> suggest(Iterable<String> candidates, SuggestionsBuilder b) {
+        return suggest(java.util.stream.StreamSupport.stream(candidates.spliterator(), false), b);
+    }
 
     static void register(CommandDispatcher<FabricClientCommandSource> d) {
         var root = d.register(literal("chatcue")
@@ -96,7 +111,7 @@ public final class Commands {
                 .then(literal("on").executes(c -> setEnabled(c, true)))
                 .then(literal("off").executes(c -> setEnabled(c, false)))
                 .then(literal("folder").executes(c -> {
-                    Util.getPlatform().openPath(ConfigManager.dir());
+                    com.c0.chatcuehud.platform.OpenPath.apply(ConfigManager.dir());
                     return 1;
                 }))
 

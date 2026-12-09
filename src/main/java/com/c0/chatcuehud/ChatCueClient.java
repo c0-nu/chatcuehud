@@ -18,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,7 +34,7 @@ public class ChatCueClient implements ClientModInitializer {
 
         // Draw below the chat so the chat window stays readable.
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
-                Identifier.fromNamespaceAndPath(MOD_ID, "overlays"), new OverlayHud());
+                Identifier.fromNamespaceAndPath(MOD_ID, "overlays"), com.c0.chatcuehud.platform.HudLayer.of(OverlayHud::extract));
 
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, timestamp) ->
                 TriggerEngine.process(message, sender != null ? sender.name() : "", Source.CHAT));
@@ -45,7 +44,7 @@ public class ChatCueClient implements ClientModInitializer {
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
         KeyMapping openKey = KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.chatcuehud.open", GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+                new KeyMapping("key.chatcuehud.open", InputConstants.KEY_RSHIFT, category));
         KeyMapping clearKey = KeyMappingHelper.registerKeyMapping(
                 new KeyMapping("key.chatcuehud.clear", InputConstants.UNKNOWN.getValue(), category));
 

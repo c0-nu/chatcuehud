@@ -1,12 +1,10 @@
 package com.c0.chatcuehud;
 
 import com.c0.chatcuehud.config.Overlay;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.c0.chatcuehud.platform.DrawImage;
 import net.minecraft.util.Util;
 
 import java.util.HashMap;
@@ -14,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Draws every active overlay. Overlays sharing an anchor are stacked so they don't overlap. */
-public final class OverlayHud implements HudElement {
+public final class OverlayHud {
     public static final int PADDING = 4;
     private static final int GAP = 2;
     private static final int BAR_HEIGHT = 2;
@@ -29,8 +27,10 @@ public final class OverlayHud implements HudElement {
     /** When true (position editor open) the HUD skips overlays so they aren't drawn twice. */
     public static boolean suppressed = false;
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) {
+    private OverlayHud() {}
+
+    /** HUD の 1 フレーム分（ChatCueClient が platform.HudLayer で包んで登録する）。 */
+    public static void extract(GuiGraphicsExtractor g) {
         if (suppressed) return;
         var overlays = OverlayManager.active();
         if (overlays.isEmpty()) return;
@@ -101,7 +101,7 @@ public final class OverlayHud implements HudElement {
         int cy = y;
         if (img != null) {
             int ix = x + (blockW - imgW) / 2;
-            g.blit(RenderPipelines.GUI_TEXTURED, img.id(), ix, cy, 0f, 0f, imgW, imgH, imgW, imgH, withAlpha(0xFFFFFFFF, alpha));
+            DrawImage.apply(g, img.id(), ix, cy, imgW, imgH, withAlpha(0xFFFFFFFF, alpha));
             cy += imgH + (scaledTextH > 0 ? GAP * 2 : 0);
         }
 

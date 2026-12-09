@@ -143,7 +143,7 @@ public class RuleEditScreen extends BaseScreen {
                 : SIMPLE_MATCH;
         String match = w.match == null ? "regex" : w.match;
         choice(fieldX, half, matches, matches.contains(match) ? match : matches.getFirst(), "simple.match.", v -> w.match = v);
-        choice(fieldX + half + 2, fieldW - half - 2, SOURCE, SOURCE.contains(w.source) ? w.source : "all", "source.", v -> w.source = v);
+        choice(fieldX + half + 2, fieldW - half - 2, SOURCE, SOURCE.contains(w.source) ? w.source : "all", "simple.source.", v -> w.source = v);
         rowY += ROW;
 
         label(tr("simple.text"), labelX, rowY + 5);
@@ -197,8 +197,13 @@ public class RuleEditScreen extends BaseScreen {
 
     /** 半分幅の選択ボタン。lang に無い値は「その他: 値」と出す。 */
     private void choice(int x, int width, List<String> values, String current, String keyPrefix, Consumer<String> set) {
-        addRenderableWidget(CycleButton.builder((String v) -> net.minecraft.locale.Language.getInstance().has("chatcuehud." + keyPrefix + v)
+        // 簡単設定は幅が狭いので、短い名前（simple.<種類>.<値>）があればそれを、無ければ詳細と同じ名前を使う。
+        var lang = net.minecraft.locale.Language.getInstance();
+        String fallback = keyPrefix.startsWith("simple.") ? keyPrefix.substring("simple.".length()) : keyPrefix;
+        addRenderableWidget(CycleButton.builder((String v) -> lang.has("chatcuehud." + keyPrefix + v)
                                 ? Component.translatable("chatcuehud." + keyPrefix + v)
+                                : lang.has("chatcuehud." + fallback + v)
+                                ? Component.translatable("chatcuehud." + fallback + v)
                                 : Component.translatable("chatcuehud.simple.custom", v), current)
                 .withValues(values)
                 .displayOnlyValue()
@@ -401,8 +406,8 @@ public class RuleEditScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
+    protected void frame(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.frame(g, mouseX, mouseY);
         if ((simple || tab == 0) && !testText.isEmpty()) {
             String[] groups = TriggerEngine.test(buildPreviewRule(), testText);
             String result;

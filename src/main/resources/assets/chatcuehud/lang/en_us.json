@@ -247,6 +247,7 @@
   "chatcuehud.match.exact": "Exact",
   "chatcuehud.match.startsWith": "Starts with",
   "chatcuehud.match.endsWith": "Ends with",
+  "chatcuehud.simple.source.all": "All (chat, titles, boss bar)",
   "chatcuehud.source.all": "All (chat, titles, boss bar)",
   "chatcuehud.source.chat": "Player chat",
   "chatcuehud.source.system": "Server / system",

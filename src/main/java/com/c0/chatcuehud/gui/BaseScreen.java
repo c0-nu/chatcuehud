@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /** Shared bits: labels next to widgets, a status line and a translucent background. */
-abstract class BaseScreen extends Screen {
+abstract class BaseScreen extends com.c0.chatcuehud.platform.ScreenBase {
     protected static final int WHITE = 0xFFFFFFFF;
     protected static final int GRAY = 0xFFA0A0A0;
     protected static final int RED = 0xFFFF5555;
@@ -87,6 +87,8 @@ abstract class BaseScreen extends Screen {
     /**
      * 幅に収まるように折り返す。空白があればそこで（英語）、無ければ文字の境目で（日本語）切る。
      */
+    private static final String NO_LINE_START = "、。，．）」』】〉》！？ー…・：；";
+
     protected List<String> wrap(String text, int maxW) {
         List<String> lines = new ArrayList<>();
         String rest = text;
@@ -99,6 +101,8 @@ abstract class BaseScreen extends Screen {
             while (cut < rest.length() && font.width(rest.substring(0, cut + 1)) <= maxW) cut++;
             int space = rest.lastIndexOf(' ', cut);
             if (space > 0) cut = space;
+            // 日本語: 「。」「）」などが行の頭に来ないよう、前の文字ごと次の行へ送る（行頭禁則）。
+            else while (cut > 1 && cut < rest.length() && NO_LINE_START.indexOf(rest.charAt(cut)) >= 0) cut--;
             lines.add(rest.substring(0, cut));
             rest = rest.substring(cut).stripLeading();
         }
@@ -112,14 +116,13 @@ abstract class BaseScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    protected void background(GuiGraphicsExtractor g) {
         // Dim instead of blur so the HUD overlays stay visible behind the settings.
         g.fill(0, 0, width, height, 0xE8101018);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
+    protected void frame(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         g.centeredText(font, title.getString(), width / 2, 8, WHITE);
         for (Label l : labels) g.text(font, l.text, l.x, l.y, l.color);
         if (status != null && Util.getMillis() < statusUntil) {

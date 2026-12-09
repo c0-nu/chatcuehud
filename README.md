@@ -1,14 +1,14 @@
-# Chat Cue HUD（Fabric 26.2）
+# Chat Cue HUD（Fabric 26.2 / 26.3 / 26.4）
 
 **クライアント専用・表示のみ**のMODです。チャット・タイトル・アクションバー・ボスバー・スコアボード・Tab 一覧に特定の文字（正規表現も可）が出たら、**自分の画面に**文字・画像・色・効果音を表示します。
 チャット送信、コマンド送信、キー操作、移動などの**自動操作は一切しません**。遊んでいるサーバーには何も送信しません（GitHub への接続は「オンライン」の画面を開いたときだけ。下の「注意」）。
 
-- Minecraft 26.2 / Fabric Loader 0.20.1+ / Fabric API 0.161.0+26.2 / Java 25+
+- Minecraft 26.2・26.3・26.4（版ごとに別の jar）/ Fabric Loader 0.20.1+ / Fabric API / Java 25+
 - Mod Menu には任意で対応（入っていれば設定ボタンが出ます）
 - 画面とコマンドの表示は英語と日本語（ゲームの言語設定に従います）
-- ビルド: `./gradlew build` → `build/libs/chatcuehud-fabric-26.2-0.4.0.jar`（単体テストは `./gradlew test`）
+- ビルド: `./gradlew build -Pmc=26.3` → `build/libs/chatcuehud-fabric-26.3-0.4.0.jar`（`-Pmc` を省くと 26.2。版の一覧は `versions/`、版ごとに違うコードは `src/mc/<版>/`。単体テストは `./gradlew test`）
 - 変更履歴: [CHANGELOG.md](CHANGELOG.md)
-- ゲーム内テスト: `./gradlew runClientGameTest`。ウィンドウを出さずに実行し、スクショを `build/run/clientGameTest/screenshots/` に保存します（`-Pvisible` を付けるとウィンドウを表示）
+- ゲーム内テスト: `./gradlew runClientGameTest`。ウィンドウを出さずに実行し、スクショを `build/run/clientGameTest/screenshots/` に保存します（`-Pvisible` を付けるとウィンドウを表示、`-Plang=ja_jp` で日本語表示、`-Pmc=<版>` で版を選ぶ）
 
 ## ルールはMODに入っていません
 

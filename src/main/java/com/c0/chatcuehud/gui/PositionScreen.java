@@ -11,7 +11,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.List;
 import java.util.Locale;
@@ -97,7 +97,7 @@ public class PositionScreen extends BaseScreen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+    protected void background(GuiGraphicsExtractor g) {
         // Keep the world visible so the overlay can be placed against the real view.
         if (minecraft.level == null) g.fill(0, 0, width, height, 0xFF202028);
         int guide = 0x30FFFFFF;
@@ -110,8 +110,8 @@ public class PositionScreen extends BaseScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(g, mouseX, mouseY, delta);
+    protected void frame(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        super.frame(g, mouseX, mouseY);
         String text = ov.text == null || ov.text.isEmpty() ? rule.name : ov.text;
         OverlayManager.Active preview = OverlayManager.preview(ov.id, ov, text);
         OverlayHud.drawTint(g, preview, Util.getMillis(), true);
@@ -170,15 +170,15 @@ public class PositionScreen extends BaseScreen {
     public boolean keyPressed(KeyEvent event) {
         int step = event.hasShiftDown() ? 10 : 1;
         switch (event.key()) {
-            case GLFW.GLFW_KEY_LEFT -> ov.offsetX -= step;
-            case GLFW.GLFW_KEY_RIGHT -> ov.offsetX += step;
-            case GLFW.GLFW_KEY_UP -> ov.offsetY -= step;
-            case GLFW.GLFW_KEY_DOWN -> ov.offsetY += step;
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+            case InputConstants.KEY_LEFT -> ov.offsetX -= step;
+            case InputConstants.KEY_RIGHT -> ov.offsetX += step;
+            case InputConstants.KEY_UP -> ov.offsetY -= step;
+            case InputConstants.KEY_DOWN -> ov.offsetY += step;
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                 done();
                 return true;
             }
-            case GLFW.GLFW_KEY_H -> {
+            case InputConstants.KEY_H -> {
                 showButtons = !showButtons;
                 rebuildWidgets();
                 return true;

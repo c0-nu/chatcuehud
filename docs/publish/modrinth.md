@@ -55,7 +55,7 @@ Open the settings with **Right Shift**, `/cue`, or Mod Menu (optional).
   changes its messages.
 - Provided as is, without warranty (MIT License). Profiles: CC0 1.0.
 
-Requires: Minecraft 26.2, Fabric Loader 0.20.1+, Fabric API, Java 25+.
+Requires: Minecraft 26.2, 26.3 or 26.4 (download the file for your version), Fabric Loader 0.20.1+, Fabric API, Java 25+.
 
 ---
 
@@ -105,4 +105,4 @@ Tab 一覧に決めた文字が出たら、**自分の画面に**文字・画像
 - プロファイル集のプロファイルはサーバーの文言に合わせて作られています。サーバーが文言を変えると反応しなくなります。
 - 無保証です（MIT ライセンス）。プロファイルは CC0 1.0 です。
 
-動作環境: Minecraft 26.2、Fabric Loader 0.20.1 以上、Fabric API、Java 25 以上。
+動作環境: Minecraft 26.2・26.3・26.4（版に合ったファイルを入れてください）、Fabric Loader 0.20.1 以上、Fabric API、Java 25 以上。

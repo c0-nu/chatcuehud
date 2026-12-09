@@ -1,4 +1,5 @@
-# タグ v<版>（例: v0.4.0）を push すると、ビルドして Modrinth と GitHub Releases に出す。
+# タグ v<版>（例: v0.4.0）を push すると、Minecraft の版（versions/*.properties）ごとにビルドして
+# Modrinth（版ごとに 1 つずつ）と GitHub Releases（jar をまとめて 1 つ）に出す。
 # タグと gradle.properties の mod_version が違えば何も出さずに止まる。
 # 要るもの: リポジトリの Secret「MODRINTH_TOKEN」（Modrinth の PAT。権限は Create versions と Write projects）。
 name: release
@@ -27,12 +28,18 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
-      - name: Modrinth に出す（説明文も docs/publish/modrinth.md に合わせる）
-        run: ./gradlew modrinth modrinthSyncBody
+      - name: 版ごとにビルドして Modrinth に出す
+        run: |
+          for mc in $(./gradlew -q printMcVersions); do
+            ./gradlew build modrinth -Pmc="$mc"
+          done
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      - name: Modrinth の説明文を docs/publish/modrinth.md に合わせる
+        run: ./gradlew modrinthSyncBody
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
       - name: GitHub Releases に出す
-        run: gh release create "$GITHUB_REF_NAME" build/libs/*.jar --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md / 変更履歴は CHANGELOG.md"
+        run: gh release create "$GITHUB_REF_NAME" $(ls build/libs/*.jar | grep -v -- -sources.jar) --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md / 変更履歴は CHANGELOG.md"
         env:
           GH_TOKEN: ${{ github.token }}

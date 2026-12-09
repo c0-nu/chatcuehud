@@ -3,7 +3,7 @@ package com.c0.chatcuehud;
 import com.c0.chatcuehud.config.ConfigManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.c0.chatcuehud.platform.RegisterTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.InputStream;
@@ -41,7 +41,7 @@ public final class ImageCache {
             Identifier id = Identifier.fromNamespaceAndPath(ChatCueClient.MOD_ID, "dynamic/" + (counter++) + "_" + safe);
             int w = nativeImage.getWidth();
             int h = nativeImage.getHeight();
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, nativeImage));
+            RegisterTexture.apply(id, nativeImage);
             img = new Image(id, w, h);
             LOADED.put(file, img);
             return img;

@@ -247,6 +247,7 @@
   "chatcuehud.match.exact": "完全一致",
   "chatcuehud.match.startsWith": "前方一致",
   "chatcuehud.match.endsWith": "後方一致",
+  "chatcuehud.simple.source.all": "すべて（チャット等）",
   "chatcuehud.source.all": "すべて（チャット・タイトル・ボスバー）",
   "chatcuehud.source.chat": "プレイヤー発言",
   "chatcuehud.source.system": "サーバー/システム",

@@ -18,6 +18,8 @@
   新しい監視対象は `watch.Changed` + `Watched.fire` の形で足す。
 - 通信は `online.Fetch` だけで行い、利用者の操作（「オンライン」画面）からだけ呼ぶ。自動の通信・送信を足さない。
   取ったプロファイルは必ず `gui.ImportScreen` を通す。プロファイルの `origin` は手元でだけ付ける（読み込み・エクスポート・複製で外す）。
+- Minecraft の版で形が違う API は `src/mc/<版>/` の `platform.*` だけで使う（docs/file_notes/mc-versions.md）。
+  画面は `background` / `frame` を上書きし、`extractRenderState` を直接上書きしない。版を足したら全部の版でゲーム内テストを回す。
 - ルールの削除は `DeletedRules.remove` を通す（取り消しの履歴に残すため）。`rules.remove` を直接呼ばない。
 - 画面・チャットの文字列は en_us / ja_jp の両方に足す。画面は `BaseScreen.tr("<key>")`（`chatcuehud.` 付き）、
   コマンドは `Commands.tr("<key>")`（`chatcuehud.cmd.` 付き）。両方のキーと `%s` の数は `LangFilesTest` が確かめる。

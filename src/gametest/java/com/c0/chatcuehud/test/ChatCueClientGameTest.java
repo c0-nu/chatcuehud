@@ -54,6 +54,17 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
         // ゲームごとのプロファイルはプロファイル用リポジトリへ移したので、テストに使うものは fixtures に置く。
         Path fixtures = Path.of(System.getProperty("chatcue.fixtures"));
 
+        // -Plang=ja_jp で言語を切り替えて回す（画面の文字のはみ出しを見るため）。既定は en_us のまま。
+        String lang = System.getProperty("chatcue.test.lang", "");
+        if (!lang.isEmpty()) {
+            ctx.runOnClient(mc -> {
+                mc.options.languageCode = lang;
+                mc.getLanguageManager().setSelected(lang);
+                mc.reloadResourcePacks();
+            });
+            ctx.waitTicks(100);
+        }
+
         // 0) Old "chattrigger" settings were carried over; only the old active profile stays on.
         ctx.<Exception>runOnClient(mc -> {
             check(ConfigManager.profile("old-main") != null && ConfigManager.profile("old-main").enabled, "old-main migrated and on");
@@ -61,6 +72,17 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             check(ConfigManager.profile("default") == null, "no bundled default rules");
             check(ConfigManager.importFile(examples.resolve("profiles/sample.json")).equals("sample"), "import sample");
             check(ConfigManager.importFile(fixtures.resolve("hypixel-healer.json")).equals("hypixel-healer"), "import healer");
+            // 画像の表示（テクスチャの登録と描画は Minecraft の版で書き方が違うので、どの版でも通す）。
+            var png = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) png.setRGB(x, y, ((x / 4 + y / 4) % 2 == 0) ? 0xFFFF4040 : 0xFFFFFFFF);
+            Files.createDirectories(ConfigManager.imagesDir());
+            javax.imageio.ImageIO.write(png, "png", ConfigManager.imagesDir().resolve("test-check.png").toFile());
+            Path imgProfile = Files.createTempFile("img-test", ".json");
+            Files.writeString(imgProfile, """
+                    {"rules": [{"name": "img-test", "match": "contains", "pattern": "image ping",
+                      "show": {"id": "img-test", "image": "test-check.png", "imageWidth": 32, "imageHeight": 32, "text": "image OK", "anchor": "left"}}]}
+                    """);
+            check(ConfigManager.importFile(imgProfile).startsWith("img-test"), "import image profile");
         });
 
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -71,8 +93,12 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             say(sp, "[Event] 夏祭り 開始");
             say(sp, "timer 10");
             say(sp, "legacy ping");
+            say(sp, "image ping");
             ctx.waitTicks(10);
             ctx.runOnClient(mc -> {
+                check(OverlayManager.isVisible("img-test"), "image rule visible");
+                var img = com.c0.chatcuehud.ImageCache.get("test-check.png");
+                check(img != null && img.width() == 16, "image loaded as a texture");
                 check(OverlayManager.isVisible("boss"), "boss visible");
                 check(OverlayManager.isVisible("event"), "event visible");
                 check(OverlayManager.isVisible("timer"), "timer visible");

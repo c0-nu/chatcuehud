@@ -1,4 +1,5 @@
-# push・PR のたびにビルドと単体テスト。ゲーム内テスト（runClientGameTest）は画面が要るので手元で回す。
+# push・PR のたびに、Minecraft の版（versions/*.properties）ごとにビルドと単体テスト。
+# ゲーム内テスト（runClientGameTest）は画面が要るので手元で回す。
 name: build
 
 on:
@@ -19,8 +20,14 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
+      - name: 版ごとにビルド
+        run: |
+          for mc in $(./gradlew -q printMcVersions); do
+            ./gradlew build -Pmc="$mc"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: chatcuehud-jar
-          path: build/libs/*.jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
