@@ -1,0 +1,38 @@
+# タグ v<版>（例: v0.4.0）を push すると、ビルドして Modrinth と GitHub Releases に出す。
+# タグと gradle.properties の mod_version が違えば何も出さずに止まる。
+# 要るもの: リポジトリの Secret「MODRINTH_TOKEN」（Modrinth の PAT。権限は Create versions と Write projects）。
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: タグと mod_version が同じか確かめる
+        run: |
+          ver=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          if [ "v$ver" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match mod_version $ver" >&2
+            exit 1
+          fi
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew build
+      - name: Modrinth に出す（説明文も docs/publish/modrinth.md に合わせる）
+        run: ./gradlew modrinth modrinthSyncBody
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      - name: GitHub Releases に出す
+        run: gh release create "$GITHUB_REF_NAME" build/libs/*.jar --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md / 変更履歴は CHANGELOG.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

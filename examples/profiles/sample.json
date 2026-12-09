@@ -1,0 +1,134 @@
+{
+  "enabled": true,
+  "description": "動作確認用サンプル",
+  "servers": [],
+  "rules": [
+    {
+      "name": "boss",
+      "pattern": "boss.*(spawn|出現)",
+      "cooldownMs": 2000,
+      "show": {
+        "id": "boss",
+        "text": "BOSS出現！",
+        "color": "#FF5555",
+        "scale": 4.0,
+        "anchor": "center",
+        "offsetY": -40,
+        "durationMs": 5000,
+        "blinkMs": 500,
+        "screenTint": "#30FF0000"
+      },
+      "sound": {
+        "id": "minecraft:entity.wither.spawn",
+        "volume": 0.6,
+        "pitch": 1.2
+      }
+    },
+    {
+      "name": "event-start",
+      "pattern": "^\\[Event\\]\\s*(.+?)\\s*(開始|start)",
+      "show": {
+        "id": "event",
+        "text": "イベント中: $1",
+        "color": "#FFFF55",
+        "scale": 1.5,
+        "anchor": "top",
+        "offsetY": 30,
+        "background": "#80000000",
+        "durationMs": 0
+      },
+      "sound": {
+        "id": "minecraft:block.note_block.pling",
+        "pitch": 2.0
+      }
+    },
+    {
+      "name": "event-end",
+      "pattern": "^\\[Event\\].*(終了|end)",
+      "hide": [
+        "event"
+      ]
+    },
+    {
+      "name": "timer",
+      "pattern": "timer\\s+(\\d+)",
+      "show": {
+        "id": "timer",
+        "text": "残り {remaining} 秒",
+        "color": "#55FFFF",
+        "scale": 2.0,
+        "anchor": "top_right",
+        "offsetX": -10,
+        "offsetY": 10,
+        "durationFromGroup": 1,
+        "fadeOutMs": 0,
+        "progressBar": true,
+        "endSound": {
+          "id": "minecraft:block.note_block.bell"
+        }
+      }
+    },
+    {
+      "name": "mention",
+      "match": "contains",
+      "pattern": "@{player}",
+      "source": "chat",
+      "cooldownMs": 1000,
+      "show": {
+        "id": "mention",
+        "text": "{sender} にメンションされました",
+        "color": "#55FF55",
+        "scale": 1.5,
+        "anchor": "bottom",
+        "offsetY": -70,
+        "durationMs": 3000
+      },
+      "sound": {
+        "id": "minecraft:entity.experience_orb.pickup"
+      }
+    },
+    {
+      "name": "title-watch",
+      "source": "title",
+      "pattern": "victory|勝利",
+      "show": {
+        "id": "victory",
+        "text": "勝利！",
+        "color": "gold",
+        "scale": 3.0,
+        "anchor": "top",
+        "offsetY": 60,
+        "durationMs": 3000
+      }
+    },
+    {
+      "name": "triple",
+      "match": "contains",
+      "pattern": "oops",
+      "count": 3,
+      "countWindowMs": 10000,
+      "show": {
+        "id": "triple",
+        "text": "10秒以内に oops が3回！",
+        "color": "#FFAA00",
+        "scale": 1.5,
+        "anchor": "bottom_left",
+        "durationMs": 3000
+      }
+    },
+    {
+      "name": "highlight-warning",
+      "match": "contains",
+      "pattern": "warning",
+      "chatColor": "gold"
+    },
+    {
+      "name": "spam-filter",
+      "enabled": false,
+      "match": "contains",
+      "pattern": "discord.gg/",
+      "cancelMessage": true,
+      "stopProcessing": true
+    }
+  ]
+}

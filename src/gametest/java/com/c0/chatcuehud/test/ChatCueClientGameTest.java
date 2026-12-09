@@ -1,0 +1,360 @@
+package com.c0.chatcuehud.test;
+
+import com.c0.chatcuehud.DeletedRules;
+import com.c0.chatcuehud.OverlayManager;
+import com.c0.chatcuehud.config.ConfigManager;
+import com.c0.chatcuehud.config.Profile;
+import com.c0.chatcuehud.config.Rule;
+import com.c0.chatcuehud.share.Incoming;
+import com.c0.chatcuehud.gui.ImportScreen;
+import com.c0.chatcuehud.gui.PositionScreen;
+import com.c0.chatcuehud.gui.ProfilesScreen;
+import com.c0.chatcuehud.gui.RuleEditScreen;
+import com.c0.chatcuehud.gui.RuleListScreen;
+import com.c0.chatcuehud.gui.TrashScreen;
+import com.c0.chatcuehud.trash.Format;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.network.chat.Component;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+public class ChatCueClientGameTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext ctx) {
+        try {
+            run(ctx);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void run(ClientGameTestContext ctx) throws Exception {
+        Path examples = Path.of(System.getProperty("chatcue.examples"));
+
+        // 0) Old "chattrigger" settings were carried over; only the old active profile stays on.
+        ctx.<Exception>runOnClient(mc -> {
+            check(ConfigManager.profile("old-main") != null && ConfigManager.profile("old-main").enabled, "old-main migrated and on");
+            check(ConfigManager.profile("old-other") != null && !ConfigManager.profile("old-other").enabled, "old-other migrated and off");
+            check(ConfigManager.profile("default") == null, "no bundled default rules");
+            check(ConfigManager.importFile(examples.resolve("profiles/sample.json")).equals("sample"), "import sample");
+            check(ConfigManager.importFile(examples.resolve("profiles/hypixel-healer.json")).equals("hypixel-healer"), "import healer");
+        });
+
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            sp.getConnection().waitForChunksRender();
+
+            // 1) Chat lines through the real network path; two profiles active at once.
+            say(sp, "Warning: boss has spawned!");
+            say(sp, "[Event] 夏祭り 開始");
+            say(sp, "timer 10");
+            say(sp, "legacy ping");
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                check(OverlayManager.isVisible("boss"), "boss visible");
+                check(OverlayManager.isVisible("event"), "event visible");
+                check(OverlayManager.isVisible("timer"), "timer visible");
+                check(OverlayManager.isVisible("legacy"), "rule from migrated profile works");
+            });
+            ctx.takeScreenshot("cue-01-overlays");
+
+            // 2) Server-limited profile: hypixel-healer must not run in singleplayer.
+            String wish = "Your Wish healed you for 0 health and granted you an absorption shield with 6,060 health!";
+            say(sp, wish);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> check(!OverlayManager.isVisible("wish"), "healer is off outside hypixel.net"));
+            ctx.runOnClient(mc -> ConfigManager.profile("hypixel-healer").servers.clear());
+            say(sp, wish);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> check(OverlayManager.isVisible("wish"), "healer works without server limit"));
+            say(sp, "Your Healer ULTIMATE Wish is now available!");
+            ctx.waitTicks(20);
+            ctx.runOnClient(mc -> {
+                check(!OverlayManager.isVisible("wish"), "wish hidden by wish-ready");
+                ConfigManager.profile("hypixel-healer").enabled = false;
+            });
+            say(sp, wish);
+            ctx.waitTicks(5);
+            ctx.runOnClient(mc -> check(!OverlayManager.isVisible("wish"), "profile switched off"));
+
+            // 3) Title / action bar / boss bar sources (rules added with chat commands).
+            ctx.runOnClient(mc -> {
+                mc.player.connection.sendCommand("cue add sample ab-test ab ping");
+                mc.player.connection.sendCommand("cue set sample ab-test source actionbar");
+                mc.player.connection.sendCommand("cue add sample boss-test Boss Fight Begins");
+                mc.player.connection.sendCommand("cue set sample boss-test source bossbar");
+                mc.player.connection.sendCommand("cue add sample sub-test subtitle ping");
+                mc.player.connection.sendCommand("cue set sample sub-test source subtitle");
+            });
+            ctx.waitTicks(2);
+            sp.getServer().runCommand("title @a times 0 40 0");
+            sp.getServer().runCommand("title @a subtitle \"subtitle ping\"");
+            sp.getServer().runCommand("title @a title \"VICTORY\"");
+            sp.getServer().runCommand("title @a actionbar \"ab ping\"");
+            sp.getServer().runCommand("bossbar add cue:test \"Boss Fight Begins\"");
+            sp.getServer().runCommand("bossbar set cue:test players @a");
+            sp.getConnection().waitForClientboundPackets();
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                check(OverlayManager.isVisible("victory"), "title rule");
+                check(OverlayManager.isVisible("sub-test"), "subtitle rule");
+                check(OverlayManager.isVisible("ab-test"), "actionbar rule");
+                check(OverlayManager.isVisible("boss-test"), "bossbar rule");
+            });
+            ctx.takeScreenshot("cue-02-title-actionbar-bossbar");
+            sp.getServer().runCommand("bossbar remove cue:test");
+
+            // 3b) Scoreboard (title and lines) and Tab (header/footer and player names).
+            ctx.runOnClient(mc -> {
+                mc.player.connection.sendCommand("cue add sample sb-title Cue Board");
+                mc.player.connection.sendCommand("cue set sample sb-title source scoreboardTitle");
+                mc.player.connection.sendCommand("cue add sample sb-line Wave 3");
+                mc.player.connection.sendCommand("cue set sample sb-line source scoreboard");
+                mc.player.connection.sendCommand("cue add sample tab-head Lobby 7");
+                mc.player.connection.sendCommand("cue set sample tab-head source tabHeader");
+                mc.player.connection.sendCommand("cue add sample tab-name [Healer]");
+                mc.player.connection.sendCommand("cue set sample tab-name source tabList");
+                mc.player.connection.sendCommand("cue set sample tab-name match contains");
+                // "all" はスコアボードを見ない（既存のルールが反応し始めないこと）。
+                mc.player.connection.sendCommand("cue add sample all-wave Wave 3");
+            });
+            ctx.waitTicks(2);
+            sp.getServer().runCommand("scoreboard objectives add cue dummy \"Cue Board\"");
+            sp.getServer().runCommand("scoreboard objectives setdisplay sidebar cue");
+            sp.getServer().runCommand("scoreboard players set Wave_1 cue 2");
+            sp.getServer().runCommand("team add wave");
+            sp.getServer().runCommand("team modify wave prefix \"Wave 3 \"");
+            sp.getServer().runCommand("team join wave Wave_1");
+            sp.getServer().runCommand("team add healer");
+            sp.getServer().runCommand("team modify healer prefix \"[Healer] \"");
+            sp.getServer().runCommand("team join healer @a");
+            sp.getConnection().waitForClientboundPackets();
+            ctx.runOnClient(mc -> mc.gui.hud.getTabList().setHeader(Component.literal("Welcome\nLobby 7")));
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                check(OverlayManager.isVisible("sb-title"), "scoreboard title rule");
+                check(OverlayManager.isVisible("sb-line"), "scoreboard line rule (team prefix included)");
+                check(OverlayManager.isVisible("tab-head"), "tab header rule (second line)");
+                check(OverlayManager.isVisible("tab-name"), "tab player name rule");
+                check(!OverlayManager.isVisible("all-wave"), "'all' doesn't read the scoreboard");
+            });
+            ctx.takeScreenshot("cue-02b-scoreboard-tab");
+            sp.getServer().runCommand("scoreboard objectives remove cue");
+            sp.getServer().runCommand("team remove wave");
+            sp.getServer().runCommand("team remove healer");
+            ctx.runOnClient(mc -> {
+                mc.gui.hud.getTabList().setHeader(null);
+                // 取り消しの履歴（9 で確かめる）に残さないよう、ここでは直接消す。
+                var names = List.of("sb-title", "sb-line", "tab-head", "tab-name", "all-wave");
+                ConfigManager.profile("sample").rules.removeIf(r -> names.contains(r.name));
+                ConfigManager.saveProfile("sample");
+                OverlayManager.clear();
+            });
+            ctx.waitTicks(2);
+
+            // 4) Count condition: fires on the third "oops" only.
+            say(sp, "oops");
+            say(sp, "oops");
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> check(!OverlayManager.isVisible("triple"), "not yet after 2"));
+            say(sp, "oops");
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> check(OverlayManager.isVisible("triple"), "fires on 3rd"));
+
+            // 5) requireVisible condition.
+            ctx.runOnClient(mc -> {
+                Rule r = new Rule();
+                r.name = "needs-event";
+                r.match = "contains";
+                r.pattern = "check event";
+                r.requireVisible = new java.util.ArrayList<>(List.of("event"));
+                r.show = new com.c0.chatcuehud.config.Overlay();
+                r.show.id = "needs-event";
+                r.show.text = "event is on";
+                ConfigManager.profile("sample").rules.add(r);
+            });
+            say(sp, "[Event] x end");
+            ctx.waitTicks(15);
+            say(sp, "check event");
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> check(!OverlayManager.isVisible("needs-event"), "blocked while event hidden"));
+            say(sp, "[Event] y start");
+            say(sp, "check event");
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> check(OverlayManager.isVisible("needs-event"), "allowed while event visible"));
+
+            // 6) Chat rewrite (screenshot shows the gold, replaced line).
+            ctx.runOnClient(mc -> mc.player.connection.sendCommand("cue set sample highlight-warning chatReplace ⚠ {message}"));
+            ctx.waitTicks(2);
+            say(sp, "warning: creeper nearby");
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("cue-03-chat-rewrite");
+
+            // 6b) A catastrophic regex is stopped by the time limit and the game keeps running.
+            ctx.runOnClient(mc -> {
+                ConfigManager.get().regexTimeLimitMs = 200;
+                Rule slow = new Rule();
+                slow.name = "slow";
+                slow.pattern = "(.*a){25}$"; // ~73 s without the limit
+                slow.show = new com.c0.chatcuehud.config.Overlay();
+                slow.show.id = "slow";
+                ConfigManager.profile("sample").rules.add(0, slow);
+            });
+            say(sp, "[Event] x end");
+            ctx.waitTicks(15);
+            ctx.runOnClient(mc -> check(!OverlayManager.isVisible("event"), "event hidden before slow test"));
+            long t0 = System.nanoTime();
+            say(sp, "a".repeat(30) + "!");
+            ctx.waitTicks(10);
+            say(sp, "[Event] after slow start");
+            ctx.waitTicks(10);
+            ctx.runOnClient(mc -> {
+                check(!OverlayManager.isVisible("slow"), "slow rule never fires");
+                check(OverlayManager.isVisible("event"), "later messages still work after the slow rule was stopped");
+                ConfigManager.profile("sample").rules.removeIf(r -> r.name.equals("slow"));
+            });
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            check(ms < 15_000, "no long freeze: " + ms + " ms");
+
+            // 7) Export -> import round trip, file drop.
+            ctx.<Exception>runOnClient(mc -> {
+                String code = ConfigManager.shareCode("sample");
+                check(code.startsWith("CUE1:"), "share code prefix");
+                String name = ConfigManager.importAsProfile(code, null);
+                check(name.equals("sample-2"), "imported as sample-2: " + name);
+                check(ConfigManager.profile(name).rules.size() == ConfigManager.profile("sample").rules.size(), "same rule count");
+                check(ConfigManager.deleteProfile(name), "delete");
+                Path file = ConfigManager.exportToFile("hypixel-healer");
+                check(Files.size(file) > 100, "export file");
+                Path risky = ConfigManager.exportsDir().resolve("risky.json");
+                Files.writeString(risky, "{\"rules\": [{\"name\": \"quiet\", \"pattern\": \"spam\", \"cancelMessage\": true},"
+                        + " {\"name\": \"slowish\", \"pattern\": \"(.*a){25}$\"}]}");
+                Path broken = ConfigManager.exportsDir().resolve("broken.json");
+                Files.writeString(broken, "{oops");
+                ProfilesScreen screen = new ProfilesScreen(null);
+                mc.gui.setScreen(screen);
+                screen.onFilesDrop(List.of(file, risky, broken));
+                check(mc.gui.screen() instanceof ImportScreen, "drop opens the check screen");
+                check(ConfigManager.profile("hypixel-healer-2") == null, "nothing imported before confirming");
+                check(((ImportScreen) mc.gui.screen()).enableAfterForTest(), "plain profile starts ON");
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-09-import-check");
+            ctx.runOnClient(mc -> {
+                ImportScreen s = (ImportScreen) mc.gui.screen();
+                s.confirmForTest();
+                check(ConfigManager.profile("hypixel-healer-2") != null, "dropped file imported after confirm");
+                check(ConfigManager.profile("hypixel-healer-2").enabled, "imported ON");
+                check(s.positionForTest() == 1 && !s.enableAfterForTest(), "risky file starts OFF");
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-10-import-warnings");
+            ctx.runOnClient(mc -> {
+                ImportScreen s = (ImportScreen) mc.gui.screen();
+                s.confirmForTest();
+                check(ConfigManager.profile("risky") != null && !ConfigManager.profile("risky").enabled, "risky imported OFF");
+                check(s.positionForTest() == 2, "broken file is third");
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-11-import-broken");
+            ctx.runOnClient(mc -> {
+                ((ImportScreen) mc.gui.screen()).skipForTest();
+                check(mc.gui.screen() instanceof ProfilesScreen, "back to the profile list");
+                check(ConfigManager.profile("broken") == null, "broken file not imported");
+                // /cue import と貼り付けの経路（親なし）。
+                mc.gui.setScreen(new ImportScreen(null, List.of(
+                        Incoming.fromClipboard(ConfigManager.shareCode("sample"), Optional.of("pasted")))));
+                ((ImportScreen) mc.gui.screen()).confirmForTest();
+                check(ConfigManager.profile("pasted") != null, "pasted code imported under the chosen name");
+                check(mc.gui.screen() == null, "screen closes when opened from the command");
+                mc.gui.setScreen(new ProfilesScreen(null));
+            });
+
+            // 8) Screens.
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("cue-04-gui-profiles");
+            ctx.setScreen(() -> new RuleListScreen(new ProfilesScreen(null), "sample"));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("cue-05-gui-rules");
+            ctx.setScreen(() -> new RuleEditScreen(null, "sample", ConfigManager.findRule("sample", "triple"), false));
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> ((RuleEditScreen) mc.gui.screen()).selectTabForTest(0));
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-06-gui-edit-condition");
+            ctx.runOnClient(mc -> ((RuleEditScreen) mc.gui.screen()).selectTabForTest(1));
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-07-gui-edit-advanced");
+            ctx.runOnClient(mc -> ((RuleEditScreen) mc.gui.screen()).selectSimpleForTest());
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-07b-gui-edit-simple");
+            ctx.setScreen(() -> new RuleEditScreen(null, "sample", new Rule(), true));
+            ctx.waitTicks(3);
+            ctx.runOnClient(mc -> ((RuleEditScreen) mc.gui.screen()).selectSimpleForTest());
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-07c-gui-edit-simple-new");
+            ctx.setScreen(() -> new PositionScreen(null, ConfigManager.findRule("sample", "timer"), null));
+            ctx.waitTicks(5);
+            ctx.takeScreenshot("cue-08-gui-position");
+
+            // 9) Trash (profiles) and undo (rules).
+            ctx.runOnClient(mc -> {
+                check(ConfigManager.profile("sample-2") == null, "deleted profile is gone");
+                check(Files.notExists(ConfigManager.profileFile("sample-2")), "deleted profile file is gone");
+                var entry = ConfigManager.trashEntries().stream().filter(e -> e.profile().equals("sample-2")).findFirst();
+                check(entry.isPresent(), "deleted profile is in the trash");
+                check(ConfigManager.restoreProfile(entry.get()).equals(Optional.of("sample-2")), "restored under its name");
+                check(ConfigManager.profile("sample-2").rules.size() == ConfigManager.profile("sample").rules.size(), "restored content");
+                check(ConfigManager.trashEntries().stream().noneMatch(e -> e.profile().equals("sample-2")), "left the trash");
+                check(ConfigManager.deleteProfile("sample-2"), "delete again");
+
+                var rules = ConfigManager.profile("sample").rules;
+                var second = rules.get(1);
+                String name = second.name;
+                check(DeletedRules.remove("sample", second), "rule removed");
+                check(ConfigManager.findRule("sample", name) == null, "rule gone");
+                mc.gui.setScreen(new RuleListScreen(null, "sample"));
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-12-rules-undo");
+            ctx.runOnClient(mc -> {
+                var d = DeletedRules.latest(Optional.of("sample"));
+                check(d.isPresent(), "undo available");
+                String name = d.get().rule().name;
+                check(DeletedRules.restore(d.get()).equals(Optional.of(name)), "rule restored");
+                check(ConfigManager.profile("sample").rules.get(1).name.equals(name), "rule back at its place");
+                check(DeletedRules.latest(Optional.of("sample")).isEmpty(), "undo used up");
+                mc.gui.setScreen(new TrashScreen(null));
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-13-trash");
+            ctx.<Exception>runOnClient(mc -> {
+                // 30 日より古いものは読み込み時に消える。
+                String old = Format.apply("ancient", Instant.now().minus(Duration.ofDays(31)), ZoneId.systemDefault());
+                Files.writeString(ConfigManager.trashDir().resolve(old), "{\"rules\": []}");
+                check(ConfigManager.trashEntries().stream().anyMatch(e -> e.profile().equals("ancient")), "old entry listed");
+                check(ConfigManager.load(), "reload");
+                check(Files.notExists(ConfigManager.trashDir().resolve(old)), "old entry purged on load");
+                check(ConfigManager.trashEntries().stream().anyMatch(e -> e.profile().equals("sample-2")), "recent entry kept");
+            });
+            ctx.setScreen(() -> null);
+        }
+    }
+
+    private static void say(TestSingleplayerContext sp, String msg) {
+        sp.getServer().runCommand("tellraw @a \"" + msg.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
+        sp.getConnection().waitForClientboundPackets();
+    }
+
+    private static void check(boolean ok, String msg) {
+        if (!ok) throw new AssertionError(msg);
+    }
+}

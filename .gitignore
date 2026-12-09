@@ -1,0 +1,12 @@
+.gradle/
+build/
+run/
+out/
+*.iml
+.idea/
+
+# Claude Code（ローカルだけで使う）
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+AGENTS.md

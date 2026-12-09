@@ -1,0 +1,122 @@
+plugins {
+    id "net.fabricmc.fabric-loom" version "${loom_version}"
+    id "com.modrinth.minotaur" version "${minotaur_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    maven {
+        name = "Fabric"
+        url = "https://maven.fabricmc.net/"
+    }
+    mavenCentral()
+    maven {
+        name = "TerraformersMC"
+        url = "https://maven.terraformersmc.com/releases/"
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Optional: settings button in Mod Menu. Not bundled, not required at runtime.
+    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+    // 単体テスト（純粋な関数の契約を固定する。docs/coding-guidelines.md §16）
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version
+    }
+}
+
+// コードの LICENSE（MIT）を jar に入れる。プロファイル（CC0）は jar に入れない（ルールは jar に含めない方針）。
+jar {
+    inputs.property "archivesName", project.base.archivesName
+    from("LICENSE") {
+        rename { "${it}_${inputs.properties.archivesName}" }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 25
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+// Client gametest: ./gradlew runClientGameTest  (creates a world, sends test messages, saves screenshots)
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "chatcuehud-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+// Test window is hidden by default (see HiddenWindowMixin). ./gradlew runClientGameTest -Pvisible shows it.
+tasks.named("runClientGameTest") {
+    jvmArgs "-Dchatcue.examples=${project.file('examples').absolutePath}"
+    if (project.hasProperty("visible")) jvmArgs "-Dchatcue.test.visible=true"
+    doFirst {
+        // Old (v0.2, "chattrigger") settings, to check they are carried over.
+        def old = file("build/run/clientGameTest/config/chattrigger")
+        new File(old, "profiles").mkdirs()
+        new File(old, "config.json").text = '{"enabled": true, "activeProfile": "old-main"}'
+        new File(old, "profiles/old-main.json").text = '{"rules": [{"name": "legacy", "match": "contains", "pattern": "legacy ping", "show": {"id": "legacy", "text": "legacy OK"}}]}'
+        new File(old, "profiles/old-other.json").text = '{"rules": []}'
+    }
+}
+
+// Modrinth への公開（.github/workflows/release.yml がタグ v<版> で ./gradlew modrinth を呼ぶ）。
+// 手元で呼ぶ必要はない。MODRINTH_TOKEN が無いと失敗する。
+def changelogFor = { String ver ->
+    // CHANGELOG.md の「## <版> …」から次の「## 」までを、その版の変更履歴として使う
+    def lines = file("CHANGELOG.md").readLines("UTF-8")
+    def start = lines.findIndexOf { it.startsWith("## ${ver} ") || it == "## ${ver}" }
+    if (start < 0) return "See CHANGELOG.md."
+    def rest = lines.drop(start + 1)
+    def end = rest.findIndexOf { it.startsWith("## ") }
+    (end < 0 ? rest : rest.take(end)).join("\n").trim()
+}
+
+modrinth {
+    token = System.getenv("MODRINTH_TOKEN")
+    projectId = "chat-cue-hud"
+    versionNumber = "${project.mod_version}+fabric-${project.minecraft_version}"
+    versionName = "${project.mod_version} (Fabric ${project.minecraft_version})"
+    versionType = "release"
+    uploadFile = jar
+    gameVersions = [project.minecraft_version]
+    loaders = ["fabric"]
+    environment = "client_only"
+    changelog = changelogFor(project.mod_version)
+    dependencies {
+        required.project "fabric-api"
+        optional.project "modmenu"
+    }
+    // 説明文は docs/publish/modrinth.md が正本（先頭の HTML コメントは除く）
+    syncBodyFrom = file("docs/publish/modrinth.md").getText("UTF-8").replaceFirst(/(?s)^<!--.*?-->\s*/, "")
+}

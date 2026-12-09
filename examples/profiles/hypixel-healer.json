@@ -1,0 +1,51 @@
+{
+  "enabled": true,
+  "description": "Hypixel SkyBlock Dungeons の Healer 用",
+  "servers": [
+    "hypixel.net"
+  ],
+  "rules": [
+    {
+      "name": "spirit-mask",
+      "match": "contains",
+      "pattern": "Your Spirit Mask saved your life!",
+      "show": {
+        "id": "spirit-mask",
+        "text": "Spirit Mask: 残り {remaining} 秒",
+        "color": "#55FFFF",
+        "scale": 1.5,
+        "anchor": "top_right",
+        "offsetX": -10,
+        "offsetY": 10,
+        "durationMs": 30000,
+        "fadeOutMs": 0,
+        "progressBar": true
+      }
+    },
+    {
+      "name": "wish",
+      "pattern": "Your Wish healed you for [\\d,.]+ health and granted you an absorption shield with ([\\d,.]+) health",
+      "show": {
+        "id": "wish",
+        "text": "Wish ($1): 残り {remaining} 秒",
+        "color": "#FFFF55",
+        "scale": 1.5,
+        "anchor": "top_right",
+        "offsetX": -10,
+        "offsetY": 10,
+        "durationMs": 120000,
+        "fadeOutMs": 0,
+        "progressBar": true,
+        "progressColor": "#FFFF55"
+      }
+    },
+    {
+      "name": "wish-ready",
+      "match": "contains",
+      "pattern": "Your Healer ULTIMATE Wish is now available!",
+      "hide": [
+        "wish"
+      ]
+    }
+  ]
+}

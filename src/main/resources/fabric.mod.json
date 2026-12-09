@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "chatcuehud",
+  "version": "${version}",
+  "name": "Chat Cue HUD",
+  "description": "Client-side only, display only. Shows text, images, colors and sounds on your own screen when chat, titles, the action bar, boss bars, the scoreboard or the Tab list show text you choose. It never sends chat, commands or inputs, and never plays the game for you.",
+  "authors": ["c0"],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/chat-cue-hud",
+    "sources": "https://github.com/c0-nu/chatcuehud",
+    "issues": "https://github.com/c0-nu/chatcuehud/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.c0.chatcuehud.ChatCueClient"],
+    "modmenu": ["com.c0.chatcuehud.gui.ModMenuIntegration"]
+  },
+  "mixins": ["chatcuehud.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}

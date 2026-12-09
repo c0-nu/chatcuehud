@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "chatcuehud-gametest",
+  "version": "1.0.0",
+  "name": "Chat Cue HUD GameTest",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "com.c0.chatcuehud.test.ChatCueClientGameTest"
+    ]
+  },
+  "depends": {
+    "chatcuehud": "*",
+    "fabric-client-gametest-api-v1": "*"
+  },
+  "mixins": [
+    "chatcuehud-gametest.mixins.json"
+  ]
+}
