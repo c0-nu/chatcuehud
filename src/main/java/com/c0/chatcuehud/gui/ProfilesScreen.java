@@ -95,7 +95,9 @@ public class ProfilesScreen extends BaseScreen {
             x += small + 2;
             button(tr("profiles.duplicate"), x, ry, small, b -> {
                 String to = ConfigManager.uniqueProfileName(name + "-copy");
-                boolean ok = ConfigManager.createProfile(to, ConfigManager.copy(p));
+                Profile dup = ConfigManager.copy(p);
+                dup.origin = null; // 複製はオンラインの一覧とは別物として扱う
+                boolean ok = ConfigManager.createProfile(to, dup);
                 status(ok ? tr("profiles.created", to) : tr("profiles.duplicate_failed"), ok);
                 rebuildWidgets();
             });
@@ -118,7 +120,7 @@ public class ProfilesScreen extends BaseScreen {
 
         // ---- bottom
         int by = height - 26;
-        int fw = (w - 6) / 4;
+        int fw = (w - 8) / 5;
         button(tr(ConfigManager.get().enabled ? "profiles.mod_on" : "profiles.mod_off"), x0, by, fw, b -> {
             ConfigManager.get().enabled = !ConfigManager.get().enabled;
             if (!ConfigManager.get().enabled) OverlayManager.clear();
@@ -129,7 +131,9 @@ public class ProfilesScreen extends BaseScreen {
                 b -> Util.getPlatform().openPath(ConfigManager.dir()));
         button(tr("profiles.trash"), tr("profiles.trash.tip"), x0 + (fw + 2) * 2, by, fw,
                 b -> minecraft.gui.setScreen(new TrashScreen(this)));
-        button(tr("profiles.done"), x0 + (fw + 2) * 3, by, fw, b -> onClose());
+        button(tr("profiles.online"), tr("profiles.online.tip"), x0 + (fw + 2) * 3, by, fw,
+                b -> minecraft.gui.setScreen(new CatalogScreen(this)));
+        button(tr("profiles.done"), x0 + (fw + 2) * 4, by, fw, b -> onClose());
     }
 
     @Override

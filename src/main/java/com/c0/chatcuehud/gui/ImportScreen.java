@@ -1,6 +1,8 @@
 package com.c0.chatcuehud.gui;
 
 import com.c0.chatcuehud.ChatCueClient;
+import com.c0.chatcuehud.catalog.Fingerprint;
+import com.c0.chatcuehud.config.Origin;
 import com.c0.chatcuehud.config.ConfigManager;
 import com.c0.chatcuehud.config.Profile;
 import com.c0.chatcuehud.share.Decoded;
@@ -29,6 +31,10 @@ public class ImportScreen extends BaseScreen {
     private Reviewed reviewed;
     private String name = "";
     private boolean enableAfter;
+    /** 更新のとき、上書きの候補（手元のプロファイル名）。名前欄がこれと同じなら上書きになる。 */
+    private String replaces;
+    /** 上書きの候補を手元で編集しているか。 */
+    private boolean replacesEdited;
     private Button confirmButton;
     private int invalidX;
     private int invalidY = -1;
@@ -51,6 +57,14 @@ public class ImportScreen extends BaseScreen {
             reviewed = Review.apply(p, ConfigManager.imageNames());
             name = ConfigManager.uniqueProfileName(SuggestName.apply(in.preferredName(), in.fileName(), p));
             enableAfter = reviewed.enableByDefault();
+            replaces = in.replaces().filter(n -> ConfigManager.profile(n) != null).orElse(null);
+            replacesEdited = false;
+            if (replaces != null) {
+                Profile old = ConfigManager.profile(replaces);
+                name = replaces;
+                enableAfter = old.enabled; // 更新では今の ON/OFF をそのまま残す
+                replacesEdited = old.origin == null || !Fingerprint.apply(old).equals(old.origin.base);
+            }
         } else {
             reviewed = null;
             name = "";
@@ -91,7 +105,10 @@ public class ImportScreen extends BaseScreen {
         label(nameLabel, x0, y + 5, WHITE);
         editBox(x0 + lw, y, w - lw, name, null, v -> {
             name = v.trim();
-            if (confirmButton != null) confirmButton.active = nameUsable(name);
+            if (confirmButton != null) {
+                confirmButton.active = nameUsable(name);
+                confirmButton.setMessage(Component.translatable(confirmKey()));
+            }
         });
         invalidX = x0;
         invalidY = y + 21;
@@ -108,6 +125,19 @@ public class ImportScreen extends BaseScreen {
         if (!reviewed.description().isBlank()) {
             label(ellipsize(Component.translatable("chatcuehud.import.description", reviewed.description()).getString(), w), x0, y, GRAY);
             y += 12;
+        }
+        if (replaces != null) {
+            for (String line : wrap(Component.translatable("chatcuehud.import.replace_note", replaces).getString(), w)) {
+                label(line, x0, y, GRAY);
+                y += 11;
+            }
+            if (replacesEdited) {
+                for (String line : wrap(Component.translatable("chatcuehud.import.replace_edited", replaces).getString(), w)) {
+                    label(line, x0, y, YELLOW);
+                    y += 11;
+                }
+            }
+            y += 1;
         }
 
         // ---- 注意
@@ -135,7 +165,7 @@ public class ImportScreen extends BaseScreen {
                     enableAfter = !enableAfter;
                     rebuildWidgets();
                 });
-        confirmButton = button(Component.translatable("chatcuehud.import.confirm").getString(), x0, by, bw, b -> confirm(profile));
+        confirmButton = button(Component.translatable(confirmKey()).getString(), x0, by, bw, b -> confirm(profile));
         confirmButton.active = nameUsable(name);
         button(Component.translatable("chatcuehud.import.cancel").getString(), x0 + bw + 2, by, bw, b -> next());
         if (more) cancelAllButton(x0 + (bw + 2) * 2, by, bw);
@@ -157,13 +187,38 @@ public class ImportScreen extends BaseScreen {
         });
     }
 
-    private static boolean nameUsable(String n) {
-        return ConfigManager.isValidProfileName(n) && ConfigManager.profile(n) == null;
+    private boolean overwriting() {
+        return replaces != null && replaces.equals(name);
     }
 
-    /** 出口: プロファイルを作って保存し、次の件へ。 */
+    private String confirmKey() {
+        return overwriting() ? "chatcuehud.import.overwrite" : "chatcuehud.import.confirm";
+    }
+
+    private boolean nameUsable(String n) {
+        return ConfigManager.isValidProfileName(n) && (ConfigManager.profile(n) == null || n.equals(replaces));
+    }
+
+    /** 保存する中身。オンラインの一覧から取ったものには取得元を付ける（base は今の中身から計算）。 */
+    private Profile toSave(Profile profile) {
+        Profile p = ConfigManager.copy(profile);
+        p.origin = current().origin().map(o -> {
+            Origin out = new Origin();
+            out.id = o.id;
+            out.version = o.version;
+            out.base = Fingerprint.apply(p);
+            return out;
+        }).orElse(null);
+        return p;
+    }
+
+    /** 出口: プロファイルを作って（更新なら上書きして）保存し、次の件へ。 */
     private void confirm(Profile profile) {
-        if (ConfigManager.createProfile(name, profile, enableAfter)) {
+        Profile p = toSave(profile);
+        boolean ok = overwriting()
+                ? ConfigManager.replaceProfile(name, p, enableAfter)
+                : ConfigManager.createProfile(name, p, enableAfter);
+        if (ok) {
             imported.add(name);
             ChatCueClient.afterProfileChange();
             next();
@@ -203,6 +258,16 @@ public class ImportScreen extends BaseScreen {
 
     public void confirmForTest() {
         if (index < queue.size() && current().decoded() instanceof Decoded.Ok(Profile p)) confirm(p);
+    }
+
+    public String nameForTest() {
+        return name;
+    }
+
+    /** 名前欄に打ったのと同じ（更新のとき、別の名前で保存するのに使う）。 */
+    public void setNameForTest(String n) {
+        name = n;
+        rebuildWidgets();
     }
 
     public void skipForTest() {

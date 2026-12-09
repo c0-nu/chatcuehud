@@ -16,6 +16,8 @@
 - プロファイルの削除はファイルを消さず `trash/` へ移す（`ConfigManager.deleteProfile`）。完全な削除は `purgeTrash` と 30 日の期限切れだけ。
 - ルールの `source` の判定は `source.Accepts` だけで行う。`all` に新しい場所を足さない（既存のルールが反応し始めるため）。
   新しい監視対象は `watch.Changed` + `Watched.fire` の形で足す。
+- 通信は `online.Fetch` だけで行い、利用者の操作（「オンライン」画面）からだけ呼ぶ。自動の通信・送信を足さない。
+  取ったプロファイルは必ず `gui.ImportScreen` を通す。プロファイルの `origin` は手元でだけ付ける（読み込み・エクスポート・複製で外す）。
 - ルールの削除は `DeletedRules.remove` を通す（取り消しの履歴に残すため）。`rules.remove` を直接呼ばない。
 - 画面・チャットの文字列は en_us / ja_jp の両方に足す。画面は `BaseScreen.tr("<key>")`（`chatcuehud.` 付き）、
   コマンドは `Commands.tr("<key>")`（`chatcuehud.cmd.` 付き）。両方のキーと `%s` の数は `LangFilesTest` が確かめる。
@@ -23,7 +25,7 @@
 ## 前提
 
 - **経路 B の前に、対象の純粋な部分の JUnit テストを足す**（共通コア §16-3）。
-  JUnit は 2026-12-09 に導入済み（`share/`・`config/Fields`・`trash/`・`undo/`・`source/`・`watch/`・`edit/`・lang ファイルの 46 件）。次に固定するのは: 一致判定・`$1` / `{remaining}` の置換・
+  JUnit は 2026-12-09 に導入済み（`share/`・`config/Fields`・`trash/`・`undo/`・`source/`・`watch/`・`edit/`・`catalog/`・lang ファイルの 56 件）。次に固定するのは: 一致判定・`$1` / `{remaining}` の置換・
   時間文字列の解釈・設定の移行・サーバー名の一致。
 
 ## A. 純粋性と副作用
@@ -44,7 +46,7 @@
 | B-2 | `TriggerEngine` | `LAST_FIRED` / `MATCH_TIMES`（ゲームスレッド専用）、`PATTERN_CACHE` / `TOO_SLOW` |
 | B-3 | `OverlayManager` | `ACTIVE` |
 | B-4 | `OverlayHud.suppressed` | 位置調整画面が public static を直接書き換えている |
-| B-5 | `ImageCache` / `BossBarWatcher` / `ScoreboardWatcher` / `TabListWatcher` / `ChatCueClient.pendingScreen` / `DeletedRules.history` | 可変 `static`（`DeletedRules` は不変の `undo.History` を差し替えるだけ） |
+| B-5 | `ImageCache` / `online.Fetch`（クライアントとスレッド）/ `BossBarWatcher` / `ScoreboardWatcher` / `TabListWatcher` / `ChatCueClient.pendingScreen` / `DeletedRules.history` | 可変 `static`（`DeletedRules` は不変の `undo.History` を差し替えるだけ） |
 
 Minecraft のイベントが static なコールバックで来るため、状態を持つ場所は残る。
 **状態は 1 か所（例: 不変スナップショットを差し替える保持役）に集め、各処理は値を受け取る**形へ寄せる。

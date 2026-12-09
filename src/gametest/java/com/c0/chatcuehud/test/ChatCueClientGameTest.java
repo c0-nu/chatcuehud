@@ -2,10 +2,15 @@ package com.c0.chatcuehud.test;
 
 import com.c0.chatcuehud.DeletedRules;
 import com.c0.chatcuehud.OverlayManager;
+import com.c0.chatcuehud.catalog.BuildIndex;
+import com.c0.chatcuehud.catalog.State;
+import com.c0.chatcuehud.catalog.Submitted;
+import com.c0.chatcuehud.catalog.WriteIndex;
 import com.c0.chatcuehud.config.ConfigManager;
 import com.c0.chatcuehud.config.Profile;
 import com.c0.chatcuehud.config.Rule;
 import com.c0.chatcuehud.share.Incoming;
+import com.c0.chatcuehud.gui.CatalogScreen;
 import com.c0.chatcuehud.gui.ImportScreen;
 import com.c0.chatcuehud.gui.PositionScreen;
 import com.c0.chatcuehud.gui.ProfilesScreen;
@@ -18,13 +23,19 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.network.chat.Component;
 
+import com.sun.net.httpserver.HttpServer;
+
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ChatCueClientGameTest implements FabricClientGameTest {
     @Override
@@ -40,6 +51,8 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
 
     private void run(ClientGameTestContext ctx) throws Exception {
         Path examples = Path.of(System.getProperty("chatcue.examples"));
+        // ゲームごとのプロファイルはプロファイル用リポジトリへ移したので、テストに使うものは fixtures に置く。
+        Path fixtures = Path.of(System.getProperty("chatcue.fixtures"));
 
         // 0) Old "chattrigger" settings were carried over; only the old active profile stays on.
         ctx.<Exception>runOnClient(mc -> {
@@ -47,7 +60,7 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             check(ConfigManager.profile("old-other") != null && !ConfigManager.profile("old-other").enabled, "old-other migrated and off");
             check(ConfigManager.profile("default") == null, "no bundled default rules");
             check(ConfigManager.importFile(examples.resolve("profiles/sample.json")).equals("sample"), "import sample");
-            check(ConfigManager.importFile(examples.resolve("profiles/hypixel-healer.json")).equals("hypixel-healer"), "import healer");
+            check(ConfigManager.importFile(fixtures.resolve("hypixel-healer.json")).equals("hypixel-healer"), "import healer");
         });
 
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -347,6 +360,121 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             });
             ctx.setScreen(() -> null);
         }
+
+        // 10) Online profiles. GitHub の代わりに手元の HTTP サーバーから配る（build.gradle の -Dchatcue.catalog）。
+        Map<String, byte[]> served = new ConcurrentHashMap<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", CATALOG_PORT), 0);
+        server.createContext("/", ex -> {
+            byte[] body = served.get(ex.getRequestURI().getPath().substring(1));
+            if (body == null) ex.sendResponseHeaders(404, -1);
+            else {
+                ex.sendResponseHeaders(200, body.length);
+                ex.getResponseBody().write(body);
+            }
+            ex.close();
+        });
+        server.start();
+        try {
+            publish(served, "Hello online");
+            ctx.runOnClient(mc -> {
+                ConfigManager.get().onlineConsent = false;
+                mc.gui.setScreen(new CatalogScreen(null));
+                check(!((CatalogScreen) mc.gui.screen()).listedForTest(), "nothing is fetched before agreeing");
+            });
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-14-online-consent");
+            ctx.runOnClient(mc -> ((CatalogScreen) mc.gui.screen()).agreeForTest());
+            ctx.waitFor(mc -> mc.gui.screen() instanceof CatalogScreen c && c.listedForTest(), 200);
+            ctx.waitTicks(2);
+            ctx.takeScreenshot("cue-15-online-list");
+            ctx.runOnClient(mc -> {
+                check(ConfigManager.get().onlineConsent, "consent remembered");
+                CatalogScreen c = (CatalogScreen) mc.gui.screen();
+                check(c.stateForTest("online-demo") == State.NEW, "not added yet");
+                c.pressForTest("online-demo");
+            });
+            ctx.waitFor(mc -> mc.gui.screen() instanceof ImportScreen, 200);
+            ctx.runOnClient(mc -> {
+                ImportScreen s = (ImportScreen) mc.gui.screen();
+                check(s.nameForTest().equals("online-demo"), "suggested name is the id");
+                s.confirmForTest();
+                check(mc.gui.screen() instanceof CatalogScreen, "back to the online list");
+                Profile p = ConfigManager.profile("online-demo");
+                check(p != null && p.origin != null && p.origin.id.equals("online-demo"), "origin recorded");
+                check(((CatalogScreen) mc.gui.screen()).stateForTest("online-demo") == State.CURRENT, "added and current");
+                check(!Files.readString(ConfigManager.exportToFile("online-demo")).contains("\"origin\""), "export has no origin");
+            });
+
+            // 更新が出た → 置き換え（今のものはゴミ箱へ）。
+            publish(served, "Hello online v2");
+            ctx.runOnClient(mc -> ((CatalogScreen) mc.gui.screen()).reloadForTest());
+            ctx.waitFor(mc -> mc.gui.screen() instanceof CatalogScreen c && c.listedForTest(), 200);
+            ctx.runOnClient(mc -> {
+                CatalogScreen c = (CatalogScreen) mc.gui.screen();
+                check(c.stateForTest("online-demo") == State.UPDATE, "update found");
+                ConfigManager.profile("online-demo").enabled = false;
+                ConfigManager.saveProfile("online-demo");
+                c.pressForTest("online-demo");
+            });
+            ctx.waitFor(mc -> mc.gui.screen() instanceof ImportScreen, 200);
+            ctx.runOnClient(mc -> {
+                ImportScreen s = (ImportScreen) mc.gui.screen();
+                check(s.nameForTest().equals("online-demo") && !s.enableAfterForTest(), "update keeps the name and OFF");
+                s.confirmForTest();
+                Profile p = ConfigManager.profile("online-demo");
+                check(p.rules.get(0).show.text.equals("Hello online v2") && !p.enabled, "replaced, still OFF");
+                check(ConfigManager.trashEntries().stream().anyMatch(e -> e.profile().equals("online-demo")), "old one in the trash");
+                check(((CatalogScreen) mc.gui.screen()).stateForTest("online-demo") == State.CURRENT, "current after update");
+
+                // 手元で編集 → 「編集済み」。
+                p.rules.get(0).show.text = "my own text";
+                ConfigManager.saveProfile("online-demo");
+                ((CatalogScreen) mc.gui.screen()).reloadForTest();
+            });
+            ctx.waitFor(mc -> mc.gui.screen() instanceof CatalogScreen c && c.listedForTest(), 200);
+            ctx.runOnClient(mc -> check(((CatalogScreen) mc.gui.screen()).stateForTest("online-demo") == State.EDITED, "edited"));
+
+            // 編集していて更新も出た → 別の名前で保存すれば両方残る。
+            publish(served, "Hello online v3");
+            ctx.runOnClient(mc -> ((CatalogScreen) mc.gui.screen()).reloadForTest());
+            ctx.waitFor(mc -> mc.gui.screen() instanceof CatalogScreen c && c.listedForTest(), 200);
+            ctx.runOnClient(mc -> {
+                CatalogScreen c = (CatalogScreen) mc.gui.screen();
+                check(c.stateForTest("online-demo") == State.EDITED_UPDATE, "edited and update");
+                c.pressForTest("online-demo");
+            });
+            ctx.waitFor(mc -> mc.gui.screen() instanceof ImportScreen, 200);
+            ctx.waitTicks(3);
+            ctx.takeScreenshot("cue-16-online-update-edited");
+            ctx.runOnClient(mc -> {
+                ImportScreen s = (ImportScreen) mc.gui.screen();
+                s.setNameForTest("online-demo-v3");
+                s.confirmForTest();
+                check(ConfigManager.profile("online-demo").rules.get(0).show.text.equals("my own text"), "edited copy kept");
+                check(ConfigManager.profile("online-demo-v3").rules.get(0).show.text.equals("Hello online v3"), "new one saved beside it");
+
+                // 一覧が取れないときは、理由を出して落ちない。
+                served.remove("profiles/index.json");
+                ((CatalogScreen) mc.gui.screen()).reloadForTest();
+            });
+            ctx.waitFor(mc -> mc.gui.screen() instanceof CatalogScreen c && c.failedForTest() != null, 200);
+            ctx.runOnClient(mc -> check(((CatalogScreen) mc.gui.screen()).failedForTest().contains("404"), "404 shown"));
+            ctx.setScreen(() -> null);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static final int CATALOG_PORT = 47831;
+
+    /** 手元のサーバーに、1 件だけの一覧とそのファイルを置く（CI と同じ BuildIndex で一覧を作る）。 */
+    private static void publish(Map<String, byte[]> served, String text) {
+        byte[] file = ("{\"description\": \"online test\", \"rules\": [{\"name\": \"hello\", \"match\": \"contains\","
+                + " \"pattern\": \"online ping\", \"show\": {\"text\": \"" + text + "\"}}]}").getBytes(StandardCharsets.UTF_8);
+        var built = BuildIndex.apply(List.of(new Submitted("online-demo", file)));
+        check(built.problems().isEmpty(), "test profile is valid: " + built.problems());
+        served.put("profiles/online-demo.json", file);
+        served.put("profiles/index.json", WriteIndex.apply(built.index()).getBytes(StandardCharsets.UTF_8));
     }
 
     private static void say(TestSingleplayerContext sp, String msg) {

@@ -283,6 +283,15 @@ public final class ConfigManager {
         return createProfile(name, p);
     }
 
+    /**
+     * オンラインの一覧からの更新で上書きする。今の中身はゴミ箱へ移す（戻せる）。
+     * ゴミ箱へ移せなかったときは何も変えずに false を返す。
+     */
+    public static boolean replaceProfile(String name, Profile content, boolean enabled) {
+        if (PROFILES.containsKey(name) && !deleteProfile(name)) return false;
+        return createProfile(name, content, enabled);
+    }
+
     /** Moves the profile into trash/ instead of deleting it (restorable from the trash screen). */
     public static boolean deleteProfile(String name) {
         Profile p = PROFILES.get(name);
@@ -417,6 +426,7 @@ public final class ConfigManager {
     private static Profile exportCopy(String name) {
         Profile p = copy(Objects.requireNonNull(PROFILES.get(name), name));
         p.exportName = name;
+        p.origin = null;
         return p;
     }
 

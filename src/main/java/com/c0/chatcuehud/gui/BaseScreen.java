@@ -84,6 +84,27 @@ abstract class BaseScreen extends Screen {
         return addRenderableWidget(box);
     }
 
+    /**
+     * 幅に収まるように折り返す。空白があればそこで（英語）、無ければ文字の境目で（日本語）切る。
+     */
+    protected List<String> wrap(String text, int maxW) {
+        List<String> lines = new ArrayList<>();
+        String rest = text;
+        while (!rest.isEmpty()) {
+            if (font.width(rest) <= maxW) {
+                lines.add(rest);
+                break;
+            }
+            int cut = 1;
+            while (cut < rest.length() && font.width(rest.substring(0, cut + 1)) <= maxW) cut++;
+            int space = rest.lastIndexOf(' ', cut);
+            if (space > 0) cut = space;
+            lines.add(rest.substring(0, cut));
+            rest = rest.substring(cut).stripLeading();
+        }
+        return lines;
+    }
+
     protected String ellipsize(String s, int maxW) {
         if (font.width(s) <= maxW) return s;
         while (s.length() > 1 && font.width(s + "…") > maxW) s = s.substring(0, s.length() - 1);

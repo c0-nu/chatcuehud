@@ -87,6 +87,8 @@ public final class Decode {
         p.rules.removeIf(Objects::isNull);
         if (p.servers == null) p.servers = new ArrayList<>();
         if (p.description == null) p.description = "";
+        // 取得元は手元でだけ付ける。ファイルや共有コードに書かれていても引き継がない。
+        p.origin = null;
         for (Rule r : p.rules) {
             if (r.hide == null) r.hide = new ArrayList<>();
             if (r.requireVisible == null) r.requireVisible = new ArrayList<>();

@@ -581,8 +581,8 @@ Pure Function First の設計は本来テストしやすい。それを裏付け
 
 | 種類 | 状況 | 経路 B の可否 |
 | --- | --- | --- |
-| 単体テスト(JUnit 5、`./gradlew test`) | **46 件**(`share/`・`config/Fields`・`trash/`・`undo/`・`source/`・`watch/`・`edit/`・lang ファイルのキー一致) | `share/` は可。他は先に足す(一致判定・置換・設定の移行から) |
-| ゲーム内テスト(`runClientGameTest`) | 1 本(移行・インポート・表示・各種ソース・回数・条件・置換・時間制限・ドロップ) | 振る舞い保存の確認には使える。数分かかる |
+| 単体テスト(JUnit 5、`./gradlew test`) | **56 件**(`share/`・`config/Fields`・`trash/`・`undo/`・`source/`・`watch/`・`edit/`・`catalog/`・lang ファイルのキー一致) | `share/` は可。他は先に足す(一致判定・置換・設定の移行から) |
+| ゲーム内テスト(`runClientGameTest`) | 1 本(移行・インポート・表示・各種ソース・回数・条件・置換・時間制限・ドロップ・オンラインの追加と更新) | 振る舞い保存の確認には使える。数分かかる |
 
 **経路 B に着手する前に、対象の純粋な部分の JUnit テストを先に用意すること。**
 画面の見た目・音・実サーバーの文言はテストで確かめられないので、`.claude/manual-checks.md` に積む。

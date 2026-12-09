@@ -5,6 +5,11 @@
 ### English
 
 **New**
+- Online profiles: browse the shared collection on GitHub (c0-nu/chatcuehud-profiles) and add or
+  update profiles from the game. It asks before the first connection, connects only when you open
+  the screen or press Reload, and every profile goes through the import check. Updates replace the
+  old profile (moved to the trash) and keep its ON/OFF; if you edited it, you can keep both.
+  New `config.json` field `onlineConsent`, new profile field `origin` (not exported).
 - Simple / Detailed rule editor. Simple is one page: "when this text appears", how to look for it,
   where, the text to show, color, seconds, position and sound. You pick "contains / is exactly /
   starts with / ends with" in words, so no regex knowledge is needed. Switch with the button at the
@@ -29,6 +34,10 @@
 ### 日本語
 
 **追加**
+- オンラインのプロファイル: GitHub のプロファイル集（c0-nu/chatcuehud-profiles）を見て、ゲーム内から追加・更新。
+  最初の接続の前に確認が出て、接続するのは画面を開いたときと「再読み込み」のときだけ。どれも読み込み確認を通ります。
+  更新は今のものをゴミ箱へ移して置き換え、ON/OFF は残ります。手元で編集していれば両方残すこともできます。
+  `config.json` に `onlineConsent`、プロファイルに `origin`（エクスポートには入らない）を追加。
 - ルール編集に「簡単設定／詳細設定」。簡単設定は 1 画面で「この文字が出たら・探し方・どこの文字・
   画面に出す文字・色・秒数・位置・音」だけ。探し方は「含む／ぴったり同じ／で始まる／で終わる」から
   選ぶので、正規表現を知らなくても作れます。下のボタンで切り替え、選んだ方を覚えます。詳細設定の値は残ります。

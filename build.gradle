@@ -79,6 +79,9 @@ fabricApi {
 // Test window is hidden by default (see HiddenWindowMixin). ./gradlew runClientGameTest -Pvisible shows it.
 tasks.named("runClientGameTest") {
     jvmArgs "-Dchatcue.examples=${project.file('examples').absolutePath}"
+    jvmArgs "-Dchatcue.fixtures=${project.file('src/gametest/fixtures').absolutePath}"
+    // オンラインの一覧は GitHub ではなく、テストが立てる手元のサーバーから取る。
+    jvmArgs "-Dchatcue.catalog=http://127.0.0.1:47831/"
     if (project.hasProperty("visible")) jvmArgs "-Dchatcue.test.visible=true"
     doFirst {
         // Old (v0.2, "chattrigger") settings, to check they are carried over.
@@ -88,6 +91,23 @@ tasks.named("runClientGameTest") {
         new File(old, "profiles/old-main.json").text = '{"rules": [{"name": "legacy", "match": "contains", "pattern": "legacy ping", "show": {"id": "legacy", "text": "legacy OK"}}]}'
         new File(old, "profiles/old-other.json").text = '{"rules": []}'
     }
+}
+
+// プロファイル用リポジトリ（c0-nu/chatcuehud-profiles）の CI が使う検証・一覧作成のツール。
+// 中身の判定は main の catalog/ と share/ をそのまま使う（MOD と同じ基準で調べる）。
+sourceSets {
+    tool {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register("catalogIndex", JavaExec) {
+    description = "Checks profiles/*.json of the profiles repository (-PprofilesRepo=<dir>, -Pwrite to write index.json)"
+    classpath = sourceSets.tool.runtimeClasspath
+    mainClass = "com.c0.chatcuehud.tool.CatalogTool"
+    args((project.findProperty("profilesRepo") ?: "").toString())
+    if (project.hasProperty("write")) args("--write")
 }
 
 // Modrinth への公開（.github/workflows/release.yml がタグ v<版> で ./gradlew modrinth を呼ぶ）。

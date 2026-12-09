@@ -16,4 +16,6 @@ public class Profile {
     public List<Rule> rules = new ArrayList<>();
     /** Only present in exported files / share codes: the name the profile had. */
     public String exportName = null;
+    /** オンラインの一覧から入れたときだけ付く取得元。無ければ null（今までと同じ）。 */
+    public Origin origin = null;
 }
