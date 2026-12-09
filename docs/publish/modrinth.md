@@ -1,4 +1,7 @@
-<!-- Modrinth のプロジェクト説明に貼る文。英語を先に、日本語を後に。 -->
+<!-- Modrinth のプロジェクト説明に貼る文。英語を先に、日本語を後に。
+Summary（プロジェクト作成時の短い説明）:
+Client-side, display only. Show text, images and sounds on your screen when chat, titles, boss bars, the scoreboard or the Tab list show text you choose. Never sends anything to the server.
+-->
 
 # Chat Cue HUD
 
