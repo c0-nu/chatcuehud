@@ -134,7 +134,7 @@ sourceSets {
 }
 
 tasks.register("catalogIndex", JavaExec) {
-    description = "Checks profiles/*.json of the profiles repository (-PprofilesRepo=<dir>, -Pwrite to write index.json)"
+    description = "Checks profiles/<id>/ of the profiles repository (-PprofilesRepo=<dir>, -Pwrite to write <id>.json and index.json)"
     classpath = sourceSets.tool.runtimeClasspath
     mainClass = "com.c0.chatcuehud.tool.CatalogTool"
     args((project.findProperty("profilesRepo") ?: "").toString())

@@ -193,4 +193,28 @@ class CatalogTest {
                         "big", Built.Kind.TOO_LARGE),
                 built.problems().stream().collect(java.util.stream.Collectors.toMap(Built.Problem::id, Built.Problem::kind)));
     }
+
+    // ---- Bundle
+
+    @Test
+    void bundlesAFolderInOrderWithoutLocalState() {
+        var result = Bundle.apply("demo", """
+                {"enabled":false,"description":"d","servers":["a.net"],"order":["z"],"origin":{"id":"x"}}""",
+                Map.of("a", "{\"pattern\":\"1\"}", "z", "{\"name\":\"Z\",\"pattern\":\"2\"}"));
+        String json = new String(result.file().orElseThrow().bytes(), StandardCharsets.UTF_8);
+        Profile p = assertInstanceOf(Decoded.Ok.class, Decode.apply(json)).profile();
+        assertEquals(List.of("Z", "a"), p.rules.stream().map(r -> r.name).toList());
+        assertEquals("d", p.description);
+        assertTrue(p.enabled);
+        assertFalse(json.contains("origin"));
+        assertFalse(json.contains("ignoreCase"), "defaults are not filled in");
+    }
+
+    @Test
+    void bundleReportsEveryUnreadableFile() {
+        var result = Bundle.apply("demo", "[]", Map.of("a", "{ oops", "b", "{}"));
+        assertTrue(result.file().isEmpty());
+        assertEquals(2, result.problems().size());
+        assertTrue(result.problems().stream().allMatch(p -> p.kind() == Built.Kind.BAD_FILE));
+    }
 }
