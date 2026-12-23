@@ -6,7 +6,7 @@
 - Minecraft 26.2・26.3・26.4（版ごとに別の jar）/ Fabric Loader 0.20.1+ / Fabric API / Java 25+
 - Mod Menu には任意で対応（入っていれば設定ボタンが出ます）
 - 画面とコマンドの表示は英語と日本語（ゲームの言語設定に従います）
-- ビルド: `./gradlew build -Pmc=26.3` → `build/libs/chatcuehud-fabric-26.3-0.4.0.jar`（`-Pmc` を省くと 26.2。版の一覧は `versions/`、版ごとに違うコードは `src/mc/<版>/`。単体テストは `./gradlew test`）
+- ビルド: `./gradlew build -Pmc=26.3` → `build/libs/chatcuehud-fabric-26.3-0.5.0.jar`（`-Pmc` を省くと 26.2。版の一覧は `versions/`、版ごとに違うコードは `src/mc/<版>/`。単体テストは `./gradlew test`）
 - 変更履歴: [CHANGELOG.md](CHANGELOG.md)
 - ゲーム内テスト: `./gradlew runClientGameTest`。ウィンドウを出さずに実行し、スクショを `build/run/clientGameTest/screenshots/` に保存します（`-Pvisible` を付けるとウィンドウを表示、`-Plang=ja_jp` で日本語表示、`-Pmc=<版>` で版を選ぶ）
 

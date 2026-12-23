@@ -19,9 +19,12 @@ Nothing is sent to the game server. (The optional Online screen downloads profil
   title, subtitle, boss bar, scoreboard lines or title, Tab header / footer, Tab player names.
 - **Display**: text with color, size, position (drag to place), fade, blink, countdown (`{remaining}`)
   with a progress bar, background box, screen tint, PNG images, and sounds (also when a timer ends).
+- **Live list**: read the whole Tab list and keep one line per match on screen, e.g. the status of every
+  player when their info is spread over several rows.
 - **Conditions**: every Nth match, cooldown, only while another display is (not) visible.
 - **Chat**: optionally hide a matched line, or rewrite / recolor it (only in your own chat window).
 - **Profiles**: groups of rules you turn on and off, optionally only on certain servers.
+  Each profile is a folder with one JSON file per rule, easy to edit by hand.
   Export as a file or a one-line share code; importing always shows a confirmation screen first.
 - **Editor**: a one-page Simple editor (no regex knowledge needed) and a Detailed editor with every
   option. Live test box shows whether a chat line matches.
@@ -73,9 +76,12 @@ Tab 一覧に決めた文字が出たら、**自分の画面に**文字・画像
   Tab のプレイヤー名）を選べます。
 - **表示**: 文字の色・大きさ・位置（ドラッグで調整）・フェード・点滅・残り秒数（`{remaining}`）と
   残り時間のバー・背景・画面の色かぶせ・PNG 画像・音（時間切れのときにも鳴らせる）。
+- **一覧**: Tab 全体を読み、合った箇所ごとに 1 行を出し続けます。1 人分の情報が複数の行に分かれている Tab から、
+  全員の状況を並べて見られます。
 - **条件**: N 回目で反応・連続で反応しない時間・ほかの表示が出ている（いない）ときだけ。
 - **チャット**: 一致した行を自分のチャット欄で隠す・書き換える・色を変える（任意）。
 - **プロファイル**: ルールのまとまり。個別に ON/OFF、サーバーを指定して動かすこともできます。
+  1 プロファイルが 1 フォルダ、1 ルールが 1 つの JSON なので、手でも編集しやすくなっています。
   ファイルや 1 行の共有コードで出力でき、読み込むときは必ず確認画面が出ます。
 - **編集画面**: 1 画面の「簡単設定」（正規表現を知らなくても作れる）と、すべての項目を触れる「詳細設定」。
   テスト入力にチャットの文を貼ると、その場で一致するか分かります。

@@ -1,6 +1,6 @@
 # Changelog / 変更履歴
 
-## Unreleased
+## 0.5.0 (Minecraft 26.2 / 26.3 / 26.4, Fabric)
 
 ### English
 
