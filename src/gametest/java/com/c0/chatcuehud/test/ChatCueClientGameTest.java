@@ -49,6 +49,22 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /** Replaces the made-up Tab rows (a server like Hypixel uses fake players as text rows). */
+    private static void fakeTabRows(net.minecraft.client.Minecraft mc, List<String> rows) {
+        var listed = mc.getConnection().getListedOnlinePlayers();
+        listed.removeIf(p -> p.getProfile().name().startsWith("!row"));
+        for (int i = 0; i < rows.size(); i++) {
+            var info = new net.minecraft.client.multiplayer.PlayerInfo(
+                    new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "!row%02d".formatted(i)), false);
+            info.setTabListDisplayName(Component.literal(rows.get(i)));
+            listed.add(info);
+        }
+    }
+
+    private static String listText(String id) {
+        return OverlayManager.active().stream().filter(a -> a.id.equals(id)).findFirst().map(a -> a.text).orElse("(none)");
+    }
+
     private void run(ClientGameTestContext ctx) throws Exception {
         Path examples = Path.of(System.getProperty("chatcue.examples"));
         // ゲームごとのプロファイルはプロファイル用リポジトリへ移したので、テストに使うものは fixtures に置く。
@@ -196,6 +212,51 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
                 var names = List.of("sb-title", "sb-line", "tab-head", "tab-name", "all-wave");
                 ConfigManager.profile("sample").rules.removeIf(r -> names.contains(r.name));
                 ConfigManager.saveProfile("sample");
+                OverlayManager.clear();
+            });
+            ctx.waitTicks(2);
+
+            // 3c) Live list from the whole Tab list: one line per player, follows changes, hides when nobody matches.
+            ctx.runOnClient(mc -> {
+                // バニラは名前順に並べるので、Hypixel と同じく「行の番号」を名前にした見せかけのプレイヤーを使う。
+                fakeTabRows(mc, List.of("     Party (2)", "[218] c0_n (Healer XXXVIII)", " Ultimate: Ready", " Revive Stones: 0",
+                        "", "[301] Player_B (Mage L)", " Ultimate: 01m 58s", " Revive Stones: 1"));
+                Rule r = new Rule();
+                r.name = "ultimates";
+                r.source = "tabWhole";
+                r.pattern = "\\[\\d+\\] (?:\\[[^\\]]*\\] )?(\\w{1,16})[^\\n(]*\\((\\w+)[^\\n]*\\n[^\\n]*Ultimate: ([^\\n]+)";
+                r.show = new com.c0.chatcuehud.config.Overlay();
+                r.show.text = "§b$1§r ($2) §e$3";
+                r.show.anchor = "top_left";
+                r.show.scale = 1.5f;
+                r.show.background = "#80000000";
+                ConfigManager.profile("sample").rules.add(r);
+            });
+            ctx.waitTicks(15);
+            ctx.runOnClient(mc -> check(listText("ultimates").equals("§bc0_n§r (Healer) §eReady\n§bPlayer_B§r (Mage) §e01m 58s"),
+                    "one line per player: " + listText("ultimates")));
+            ctx.takeScreenshot("cue-02c-tab-live-list");
+            ctx.runOnClient(mc -> fakeTabRows(mc, List.of("     Party (1)", "[301] Player_B (Mage L)", " Ultimate: 01m 57s")));
+            // 表示時間（既定 3 秒）を過ぎても出たままで、値と人数の変化に追従すること。
+            ctx.waitTicks(80);
+            ctx.runOnClient(mc -> {
+                check(listText("ultimates").equals("§bPlayer_B§r (Mage) §e01m 57s"), "follows changes: " + listText("ultimates"));
+                ConfigManager.profile("sample").enabled = false;
+            });
+            ctx.waitTicks(25);
+            ctx.runOnClient(mc -> {
+                check(!OverlayManager.isVisible("ultimates"), "hidden when the profile is off");
+                ConfigManager.profile("sample").enabled = true;
+            });
+            ctx.waitTicks(15);
+            ctx.runOnClient(mc -> {
+                check(OverlayManager.isVisible("ultimates"), "back when the profile is on again");
+                fakeTabRows(mc, List.of());
+            });
+            ctx.waitTicks(25);
+            ctx.runOnClient(mc -> {
+                check(!OverlayManager.isVisible("ultimates"), "hidden when nobody matches");
+                ConfigManager.profile("sample").rules.removeIf(r -> r.name.equals("ultimates"));
                 OverlayManager.clear();
             });
             ctx.waitTicks(2);

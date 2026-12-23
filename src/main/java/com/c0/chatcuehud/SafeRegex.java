@@ -1,5 +1,7 @@
 package com.c0.chatcuehud;
 
+import java.util.List;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +27,14 @@ public final class SafeRegex {
     public static Matcher find(Pattern pattern, String text, long budgetNanos) {
         Matcher m = pattern.matcher(new Timed(text, System.nanoTime() + budgetNanos));
         return m.find() ? m : null;
+    }
+
+    /** Returns up to 'limit' non-empty matches; the time limit covers the whole search. */
+    public static List<MatchResult> findAll(Pattern pattern, String text, long budgetNanos, int limit) {
+        return pattern.matcher(new Timed(text, System.nanoTime() + budgetNanos)).results()
+                .filter(r -> r.end() > r.start())
+                .limit(limit)
+                .toList();
     }
 
     /** Text wrapper that throws once the deadline has passed (checked every 64 character reads). */

@@ -28,6 +28,7 @@ public final class Accepts {
             case "scoreboardtitle" -> actual == Source.SCOREBOARD_TITLE;
             case "tabheader" -> actual == Source.TAB_HEADER;
             case "tablist" -> actual == Source.TAB_LIST;
+            case "tabwhole" -> actual == Source.TAB_WHOLE;
             default -> ALL.contains(actual);
         };
     }

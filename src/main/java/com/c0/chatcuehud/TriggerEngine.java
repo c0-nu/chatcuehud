@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,7 +42,7 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class TriggerEngine {
     /** One rule to check, captured on the game thread. */
-    private record Candidate(String key, Rule rule) {}
+    record Candidate(String key, Rule rule) {}
 
     /** A rule whose pattern matched (computed on the worker). */
     private record Hit(String key, Rule rule, MatchResult match) {}
@@ -63,6 +64,22 @@ public final class TriggerEngine {
     });
 
     private TriggerEngine() {}
+
+    /** Runs matching work on the shared worker thread. */
+    static void onWorker(Runnable work) {
+        WORKER.execute(work);
+    }
+
+    /** Game thread. The enabled rules of all active profiles that read this source, in rule order. */
+    static List<Candidate> candidates(Source source) {
+        return ConfigManager.profiles().entrySet().stream()
+                .filter(e -> ConfigManager.isActive(e.getValue()))
+                .flatMap(e -> e.getValue().rules.stream()
+                        .filter(r -> r != null && r.enabled && r.pattern != null && !r.pattern.isEmpty())
+                        .filter(r -> Accepts.apply(r.source, source))
+                        .map(r -> new Candidate(e.getKey() + "/" + r.name, r)))
+                .toList();
+    }
 
     public static void clearCaches() {
         PATTERN_CACHE.clear();
@@ -159,7 +176,7 @@ public final class TriggerEngine {
         };
     }
 
-    private static boolean conditionsMet(Rule rule) {
+    static boolean conditionsMet(Rule rule) {
         if (rule.requireVisible != null) for (String id : rule.requireVisible) if (!OverlayManager.isVisible(id)) return false;
         if (rule.requireHidden != null) for (String id : rule.requireHidden) if (OverlayManager.isVisible(id)) return false;
         return true;
@@ -168,16 +185,30 @@ public final class TriggerEngine {
 
     /** Any thread. Returns the first match, or null (also when the pattern is broken or too slow). */
     private static MatchResult match(Rule rule, String player, String message, long budgetNanos) {
+        return search(rule, player, budgetNanos, p -> {
+            Matcher m = SafeRegex.find(p, message, budgetNanos);
+            return m == null ? null : m.toMatchResult();
+        }, null);
+    }
+
+    /** Any thread. Every match, for live lists (empty when the pattern is broken or too slow). */
+    static List<MatchResult> matchAll(Rule rule, String player, String text, long budgetNanos, int limit) {
+        return search(rule, player, budgetNanos, p -> SafeRegex.findAll(p, text, budgetNanos, limit), List.of());
+    }
+
+    /** Runs a search with the rule's compiled pattern; a pattern that ran out of time is not tried again. */
+    private static <T> T search(Rule rule, String player, long budgetNanos, Function<Pattern, T> run, T none) {
         String mode = rule.match == null ? "regex" : rule.match.toLowerCase(Locale.ROOT);
         boolean regex = mode.equals("regex");
         final String raw = rule.pattern.contains("{player}")
                 ? rule.pattern.replace("{player}", regex ? Pattern.quote(player) : player) : rule.pattern;
-        String cacheKey = mode + '\0' + rule.ignoreCase + '\0' + raw;
-        if (TOO_SLOW.contains(cacheKey)) return null;
-        Pattern p = PATTERN_CACHE.computeIfAbsent(cacheKey, k -> compile(rule, mode, raw));
+        // 複数行をつないだ文字では、^ と $（完全一致・で始まる・で終わる）を行ごとに効かせる。
+        boolean multiline = Accepts.apply(rule.source, Source.TAB_WHOLE);
+        String cacheKey = mode + '\0' + rule.ignoreCase + '\0' + multiline + '\0' + raw;
+        if (TOO_SLOW.contains(cacheKey)) return none;
+        Pattern p = PATTERN_CACHE.computeIfAbsent(cacheKey, k -> compile(rule, mode, raw, multiline));
         try {
-            Matcher m = SafeRegex.find(p, message, budgetNanos);
-            return m == null ? null : m.toMatchResult();
+            return run.apply(p);
         } catch (SafeRegex.TimeoutException e) {
             if (TOO_SLOW.add(cacheKey)) {
                 ChatCueClient.LOGGER.warn("Rule '{}' was stopped: its pattern took longer than {} ms", rule.name,
@@ -185,11 +216,11 @@ public final class TriggerEngine {
                 Minecraft.getInstance().execute(() -> ChatCueClient.notify(
                         Component.translatable("chatcuehud.msg.regex_too_slow", rule.name).withStyle(ChatFormatting.RED)));
             }
-            return null;
+            return none;
         }
     }
 
-    private static Pattern compile(Rule rule, String mode, String raw) {
+    private static Pattern compile(Rule rule, String mode, String raw, boolean multiline) {
         String expr = switch (mode) {
             case "contains" -> Pattern.quote(raw);
             case "exact" -> "^" + Pattern.quote(raw) + "$";
@@ -198,6 +229,7 @@ public final class TriggerEngine {
             default -> raw;
         };
         int flags = rule.ignoreCase ? Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE : 0;
+        if (multiline) flags |= Pattern.MULTILINE;
         try {
             return Pattern.compile(expr, flags);
         } catch (PatternSyntaxException e) {
@@ -217,7 +249,7 @@ public final class TriggerEngine {
         long late = Util.getMillis() - receivedAt;
         Overlay spec = rule.show;
         if (spec != null) {
-            String id = spec.id != null && !spec.id.isEmpty() ? spec.id : rule.name;
+            String id = overlayId(rule);
             if (rule.toggle && OverlayManager.isVisible(id)) {
                 OverlayManager.hide(id);
             } else {
@@ -238,9 +270,14 @@ public final class TriggerEngine {
         }
     }
 
-    private static String fill(String template, MatchResult m, String message, String sender, String player) {
+    static String fill(String template, MatchResult m, String message, String sender, String player) {
         return substitute(template, m).replace("{message}", message)
                 .replace("{sender}", sender == null ? "" : sender).replace("{player}", player);
+    }
+
+    /** The id of the rule's overlay (the rule name when none is set). */
+    static String overlayId(Rule rule) {
+        return rule.show.id != null && !rule.show.id.isEmpty() ? rule.show.id : rule.name;
     }
 
     /** Replaces $0-$9 and ${name} with regex captures (missing groups become ""). */

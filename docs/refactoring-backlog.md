@@ -15,7 +15,7 @@
 - 共有コードの読み書きは `share.Decode` / `share.Encode` だけで行う。
 - プロファイルの削除はファイルを消さず `trash/` へ移す（`ConfigManager.deleteProfile`）。完全な削除は `purgeTrash` と 30 日の期限切れだけ。
 - ルールの `source` の判定は `source.Accepts` だけで行う。`all` に新しい場所を足さない（既存のルールが反応し始めるため）。
-  新しい監視対象は `watch.Changed` + `Watched.fire` の形で足す。
+  新しい監視対象は `watch.Changed` + `Watched.fire` の形で足す。今の状態を出し続ける一覧は `LiveLists.update` に渡す。
 - 通信は `online.Fetch` だけで行い、利用者の操作（「オンライン」画面）からだけ呼ぶ。自動の通信・送信を足さない。
   取ったプロファイルは必ず `gui.ImportScreen` を通す。プロファイルの `origin` は手元でだけ付ける（読み込み・エクスポート・複製で外す）。
 - Minecraft の版で形が違う API は `src/mc/<版>/` の `platform.*` だけで使う（docs/file_notes/mc-versions.md）。
@@ -48,7 +48,7 @@
 | B-2 | `TriggerEngine` | `LAST_FIRED` / `MATCH_TIMES`（ゲームスレッド専用）、`PATTERN_CACHE` / `TOO_SLOW` |
 | B-3 | `OverlayManager` | `ACTIVE` |
 | B-4 | `OverlayHud.suppressed` | 位置調整画面が public static を直接書き換えている |
-| B-5 | `ImageCache` / `online.Fetch`（クライアントとスレッド）/ `BossBarWatcher` / `ScoreboardWatcher` / `TabListWatcher` / `ChatCueClient.pendingScreen` / `DeletedRules.history` | 可変 `static`（`DeletedRules` は不変の `undo.History` を差し替えるだけ） |
+| B-5 | `ImageCache` / `online.Fetch`（クライアントとスレッド）/ `BossBarWatcher` / `ScoreboardWatcher` / `TabListWatcher` / `ChatCueClient.pendingScreen` / `DeletedRules.history` / `LiveLists`（`shown` / `busy`） | 可変 `static`（`DeletedRules` は不変の `undo.History` を差し替えるだけ） |
 
 Minecraft のイベントが static なコールバックで来るため、状態を持つ場所は残る。
 **状態は 1 か所（例: 不変スナップショットを差し替える保持役）に集め、各処理は値を受け取る**形へ寄せる。

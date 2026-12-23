@@ -10,5 +10,7 @@ public enum Source {
     /** Tab のヘッダーとフッター（1 行ずつ）。 */
     TAB_HEADER,
     /** Tab 一覧の各プレイヤーの表示名。 */
-    TAB_LIST
+    TAB_LIST,
+    /** Tab 全体（ヘッダー・名前・フッター）を表示順につないだ文字。合った箇所の一覧を出し続ける。 */
+    TAB_WHOLE
 }

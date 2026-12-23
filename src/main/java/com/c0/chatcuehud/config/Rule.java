@@ -15,7 +15,8 @@ public class Rule {
     /**
      * "all" (default, everything below), "chat" (player chat), "system" (server/game messages),
      * "actionbar", "title", "subtitle", "bossbar"; and (not part of "all") "scoreboard", "scoreboardTitle",
-     * "tabHeader" (header and footer lines), "tabList" (player names).
+     * "tabHeader" (header and footer lines), "tabList" (player names),
+     * "tabWhole" (the whole Tab list as one text: every match becomes a line of a live list, see TriggerEngine).
      */
     public String source = "all";
 

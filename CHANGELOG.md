@@ -1,5 +1,17 @@
 # Changelog / 変更履歴
 
+## Unreleased
+
+### English
+
+- New source `tabWhole`: reads the whole Tab list as one text and keeps a live list on screen, one line
+  per match. Useful when one player's info is spread over several Tab rows (e.g. everyone's ultimate).
+
+### 日本語
+
+- 新しい対象 `tabWhole`: Tab 全体を 1 つの文字として読み、合った箇所ごとに 1 行の一覧を出し続けます。
+  1 人分の情報が Tab の複数の行に分かれているとき（全員の Ultimate など）に使えます。
+
 ## 0.4.0 (Minecraft 26.2 / 26.3 / 26.4, Fabric)
 
 ### English

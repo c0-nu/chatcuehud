@@ -75,7 +75,7 @@ v0.1/v0.2（旧名 Chat Trigger、`config/chattrigger/`）の設定は、初回�
       "pattern": "Your Wish healed you for [\\d,.]+ health and granted you an absorption shield with ([\\d,.]+) health",
       "match": "regex",          // regex / contains / exact / startsWith / endsWith
       "ignoreCase": true,
-      "source": "all",           // all / chat / system / actionbar / title / subtitle / bossbar / scoreboard / scoreboardTitle / tabHeader / tabList
+      "source": "all",           // all / chat / system / actionbar / title / subtitle / bossbar / scoreboard / scoreboardTitle / tabHeader / tabList / tabWhole
       "show": { "id": "wish", "text": "Wish ($1): {remaining}s", "durationMs": 120000, "progressBar": true }
     },
     { "name": "wish-ready", "match": "contains", "pattern": "Your Healer ULTIMATE Wish is now available!", "hide": ["wish"] }
@@ -86,7 +86,7 @@ v0.1/v0.2（旧名 Chat Trigger、`config/chattrigger/`）の設定は、初回�
 | 項目 | 既定値 | 説明 |
 |---|---|---|
 | `pattern` / `match` / `ignoreCase` | | 何に一致させるか。`{player}` は自分の名前に置き換わる |
-| `source` | `all` | 対象: チャット・システム・アクションバー・タイトル・サブタイトル・ボスバー（`all` はここまで全部）。ほかに `scoreboard`（サイドバーの各行。チームの接頭・接尾辞込み）・`scoreboardTitle`（サイドバーの題名）・`tabHeader`（Tab のヘッダー・フッターの各行）・`tabList`（Tab のプレイヤー名）。ボスバー・スコアボード・Tab は、新しく出たか文字が変わったときに照合します |
+| `source` | `all` | 対象: チャット・システム・アクションバー・タイトル・サブタイトル・ボスバー（`all` はここまで全部）。ほかに `scoreboard`（サイドバーの各行。チームの接頭・接尾辞込み）・`scoreboardTitle`（サイドバーの題名）・`tabHeader`（Tab のヘッダー・フッターの各行）・`tabList`（Tab のプレイヤー名）・`tabWhole`（Tab 全体から一覧を作る。[下の説明](#tab-の一覧を出し続けるtabwhole)）。ボスバー・スコアボード・Tab は、新しく出たか文字が変わったときに照合します |
 | `count` / `countWindowMs` | `1` / `0` | N回一致したら反応（期間内の回数だけ数える） |
 | `requireVisible` / `requireHidden` | `[]` | 指定した表示IDが出ている／出ていないときだけ反応 |
 | `cooldownMs` | `0` | 連続で反応しない時間 |
@@ -97,6 +97,30 @@ v0.1/v0.2（旧名 Chat Trigger、`config/chattrigger/`）の設定は、初回�
 | `chatReplace` / `chatColor` | なし | チャット欄に出る文を置き換える／色を変える（`$1` `{message}` 使用可） |
 | `cancelMessage` | `false` | 一致した文をチャット欄に出さない |
 | `stopProcessing` | `false` | これ以降のルールを判定しない |
+
+
+### Tab の一覧を出し続ける（`tabWhole`）
+
+`source` を `tabWhole` にすると、Tab を開いていなくても Tab 全体（ヘッダー・名前・フッター）を画面と同じ順の
+1 つの文字として読み、**合った箇所ごとに 1 行**を並べた表示を出し続けます。1 人分の情報が複数の行に分かれている
+Tab から、プレイヤーごとの状況を一覧にできます。
+
+例: Hypixel SkyBlock のダンジョンで、全員の Ultimate を出す
+
+```json
+{
+  "name": "ultimates",
+  "source": "tabWhole",
+  "pattern": "\\[\\d+\\] (?:\\[[^\\]]*\\] )?(\\w{1,16})[^\\n(]*\\((\\w+)[^\\n]*\\n[^\\n]*Ultimate: ([^\\n]+)",
+  "show": { "text": "§b$1§r ($2) §e$3", "anchor": "left", "scale": 1, "background": "#80000000" }
+}
+```
+
+- 行は改行（`\n`）でつながり、行頭・行末の空白と色の記号は取り除かれます。`^` と `$` は行ごとに効きます。
+- 中身は約 0.25 秒ごとに更新され、合う箇所が無くなるかルールを OFF にすると消えます。最大 80 行です。
+- 今の状態をそのまま映す表示なので、表示時間・回数・クールダウン・`toggle`・`hide`・`stopProcessing` は使いません。
+  音は表示が出たときに 1 回だけ鳴ります。`requireVisible` / `requireHidden` は使えます。
+- `{message}` は合った箇所を含む行（まるごと）になります。
 
 ### show（表示内容）
 

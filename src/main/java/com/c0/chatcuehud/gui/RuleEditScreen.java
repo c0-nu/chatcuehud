@@ -26,7 +26,7 @@ public class RuleEditScreen extends BaseScreen {
     private static final List<String> TABS = List.of("condition", "advanced", "display", "time", "look", "action");
     private static final List<String> MATCH = List.of("regex", "contains", "exact", "startsWith", "endsWith");
     private static final List<String> SOURCE = List.of("all", "chat", "system", "actionbar", "title", "subtitle", "bossbar",
-            "scoreboard", "scoreboardTitle", "tabHeader", "tabList");
+            "scoreboard", "scoreboardTitle", "tabHeader", "tabList", "tabWhole");
 
     // 簡単設定で選べるもの。表示名は chatcuehud.simple.match.<値> / color.<値> / simple.sound.<キー>。
     private static final List<String> SIMPLE_MATCH = List.of("contains", "exact", "startsWith", "endsWith");

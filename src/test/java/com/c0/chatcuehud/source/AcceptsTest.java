@@ -13,6 +13,7 @@ class AcceptsTest {
             assertTrue(Accepts.apply(all, Source.BOSSBAR));
             assertFalse(Accepts.apply(all, Source.SCOREBOARD));
             assertFalse(Accepts.apply(all, Source.TAB_LIST));
+            assertFalse(Accepts.apply(all, Source.TAB_WHOLE));
         }
     }
 
@@ -24,6 +25,9 @@ class AcceptsTest {
         assertTrue(Accepts.apply("tabHeader", Source.TAB_HEADER));
         assertTrue(Accepts.apply("tabList", Source.TAB_LIST));
         assertFalse(Accepts.apply("tabList", Source.CHAT));
+        assertTrue(Accepts.apply("tabWhole", Source.TAB_WHOLE));
+        assertFalse(Accepts.apply("tabWhole", Source.TAB_LIST));
+        assertFalse(Accepts.apply("tabList", Source.TAB_WHOLE));
         assertFalse(Accepts.apply("chat", Source.TAB_HEADER));
     }
 }

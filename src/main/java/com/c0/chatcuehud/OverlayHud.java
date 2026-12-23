@@ -113,7 +113,7 @@ public final class OverlayHud {
             pose.scale(scale, scale);
             int ly = 0;
             for (String line : lines) {
-                g.text(font, line, (textW - font.width(line)) / 2, ly, color, s.shadow);
+                g.text(font, line, a.list ? 0 : (textW - font.width(line)) / 2, ly, color, s.shadow);
                 ly += font.lineHeight + 1;
             }
             pose.popMatrix();
