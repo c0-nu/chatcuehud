@@ -3,7 +3,9 @@ package com.c0.chatcuehud.test.mixin;
 import com.mojang.blaze3d.platform.Window;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Test-only: creates the game window hidden so automated tests don't pop up on the screen.
@@ -18,5 +20,11 @@ public class HiddenWindowMixin {
             target = "Lcom/mojang/renderpearl/api/device/GpuBackend;createWindow(Ljava/lang/String;IIJ)J"), index = 3)
     private long chatcuehudTest$hide(long flags) {
         return Boolean.getBoolean("chatcue.test.visible") ? flags : flags | SDL_WINDOW_HIDDEN;
+    }
+
+    /** 26.4 は窓を作ったあとに show() で表示するので、それも止める。 */
+    @Inject(method = "show", at = @At("HEAD"), cancellable = true)
+    private void chatcuehudTest$stayHidden(CallbackInfo ci) {
+        if (!Boolean.getBoolean("chatcue.test.visible")) ci.cancel();
     }
 }

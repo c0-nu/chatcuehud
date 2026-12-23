@@ -25,7 +25,7 @@
 | `DrawImage`（画像を描く） | `RenderPipelines.GUI_TEXTURED` | 26.2 と同じ | `GuiPipeline.TEXTURED` |
 | `RegisterTexture`（画像の登録） | `DynamicTexture` | 26.2 と同じ | `ExternalTextureProvider` + `TextureResources.from2dImage` |
 | `PlayUiSound`（音） | `forUI(SoundEvent, …)` | 26.2 と同じ | `forUI(Holder.direct(…), …)` |
-| gametest `HiddenWindowMixin` | GLFW の窓ヒント＋`glfwShowWindow` を止める | SDL の `SDL_WINDOW_HIDDEN` を足す | 26.3 と同じ |
+| gametest `HiddenWindowMixin` | GLFW の窓ヒント＋`glfwShowWindow` を止める | SDL の `SDL_WINDOW_HIDDEN` を足す | 26.3 と同じ＋新しい `Window.show()`（`SDL_ShowWindow`）を止める |
 
 画面クラスは `BaseScreen`（→ `platform.ScreenBase`）の `background(g)` と `frame(g, mouseX, mouseY)` だけを上書きする。
 `extractRenderState` / `extractBackground` を直接上書きしない（版で形が違う）。
