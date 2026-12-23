@@ -6,11 +6,19 @@
 
 - New source `tabWhole`: reads the whole Tab list as one text and keeps a live list on screen, one line
   per match. Useful when one player's info is spread over several Tab rows (e.g. everyone's ultimate).
+- Profiles are now folders: `profiles/<name>/profile.json` plus one file per rule in `rules/`. Add a rule by
+  dropping in a file; a broken file only disables that rule. Single-file profiles are converted
+  automatically (the originals go to `converted/`). Share codes and exports are still one JSON.
+  Going back to 0.4.0 needs the files from `converted/`.
 
 ### 日本語
 
 - 新しい対象 `tabWhole`: Tab 全体を 1 つの文字として読み、合った箇所ごとに 1 行の一覧を出し続けます。
   1 人分の情報が Tab の複数の行に分かれているとき（全員の Ultimate など）に使えます。
+- プロファイルをフォルダにしました: `profiles/<名前>/profile.json` と、ルールごとの `rules/<ルール>.json`。
+  ファイルを置くだけでルールを足せ、書き間違えても止まるのはそのルールだけです。1 つの JSON だったものは自動で
+  変換します（元のファイルは `converted/`）。共有コードとエクスポートは 1 つの JSON のままです。
+  0.4.0 に戻すときは `converted/` のファイルが必要です。
 
 ## 0.4.0 (Minecraft 26.2 / 26.3 / 26.4, Fabric)
 

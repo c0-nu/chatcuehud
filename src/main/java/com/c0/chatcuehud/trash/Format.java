@@ -5,7 +5,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * ゴミ箱のファイル名を作る: {@code <プロファイル名>@<yyyyMMdd-HHmmss-SSS>.json}。
+ * ゴミ箱でのフォルダ名を作る: {@code <プロファイル名>@<yyyyMMdd-HHmmss-SSS>}。
  * プロファイル名に {@code @} は使えないので、区切りとして曖昧にならない。
  */
 public final class Format {
@@ -15,6 +15,6 @@ public final class Format {
     private Format() {}
 
     public static String apply(String profile, Instant deletedAt, ZoneId zone) {
-        return profile + SEPARATOR + TIME.format(deletedAt.atZone(zone)) + ".json";
+        return profile + SEPARATOR + TIME.format(deletedAt.atZone(zone));
     }
 }

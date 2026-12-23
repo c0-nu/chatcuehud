@@ -85,6 +85,8 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
         ctx.<Exception>runOnClient(mc -> {
             check(ConfigManager.profile("old-main") != null && ConfigManager.profile("old-main").enabled, "old-main migrated and on");
             check(ConfigManager.profile("old-other") != null && !ConfigManager.profile("old-other").enabled, "old-other migrated and off");
+            check(Files.exists(ConfigManager.profileDir("old-main").resolve("rules/legacy.json")), "old single file became a folder");
+            check(Files.exists(ConfigManager.convertedDir().resolve("old-main.json")), "the original file is kept");
             check(ConfigManager.profile("default") == null, "no bundled default rules");
             check(ConfigManager.importFile(examples.resolve("profiles/sample.json")).equals("sample"), "import sample");
             check(ConfigManager.importFile(fixtures.resolve("hypixel-healer.json")).equals("hypixel-healer"), "import healer");
@@ -261,6 +263,29 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             });
             ctx.waitTicks(2);
 
+            // 3d) Rule files: a dropped-in file is picked up by the auto reload, a broken one is skipped and never touched.
+            ctx.<Exception>runOnClient(mc -> {
+                Path rules = ConfigManager.profileDir("sample").resolve("rules");
+                Files.writeString(rules.resolve("dropped.json"), "{\"match\": \"contains\", \"pattern\": \"dropped ping\", \"show\": {\"text\": \"hi\"}}");
+                Files.writeString(rules.resolve("broken.json"), "{ \"name\": ");
+            });
+            ctx.waitTicks(30);
+            say(sp, "dropped ping");
+            ctx.waitTicks(5);
+            ctx.<Exception>runOnClient(mc -> {
+                check(OverlayManager.isVisible("dropped"), "a new rule file works after the auto reload");
+                check(ConfigManager.problems().size() == 1, "broken file reported: " + ConfigManager.problems());
+                Path rules = ConfigManager.profileDir("sample").resolve("rules");
+                ConfigManager.profile("sample").rules.removeIf(r -> r.name.equals("dropped"));
+                ConfigManager.saveProfile("sample");
+                check(Files.notExists(rules.resolve("dropped.json")), "deleted rule's file is gone");
+                check(Files.exists(rules.resolve("broken.json")), "broken file is left alone");
+                Files.delete(rules.resolve("broken.json"));
+                check(ConfigManager.load() && ConfigManager.problems().isEmpty(), "clean again");
+                OverlayManager.clear();
+            });
+            ctx.waitTicks(2);
+
             // 4) Count condition: fires on the third "oops" only.
             say(sp, "oops");
             say(sp, "oops");
@@ -408,7 +433,7 @@ public class ChatCueClientGameTest implements FabricClientGameTest {
             // 9) Trash (profiles) and undo (rules).
             ctx.runOnClient(mc -> {
                 check(ConfigManager.profile("sample-2") == null, "deleted profile is gone");
-                check(Files.notExists(ConfigManager.profileFile("sample-2")), "deleted profile file is gone");
+                check(Files.notExists(ConfigManager.profileDir("sample-2")), "deleted profile file is gone");
                 var entry = ConfigManager.trashEntries().stream().filter(e -> e.profile().equals("sample-2")).findFirst();
                 check(entry.isPresent(), "deleted profile is in the trash");
                 check(ConfigManager.restoreProfile(entry.get()).equals(Optional.of("sample-2")), "restored under its name");

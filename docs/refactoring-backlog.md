@@ -9,7 +9,7 @@
 - 正規表現は必ず `SafeRegex` を通す（時間制限なしの `Matcher.find` を書かない）。
 - 照合ワーカーは 1 本を使い回す。ワーカーからゲームスレッド専用の状態を触らない。
 - 時間はメッセージの受信時刻から数える。
-- 旧形式（`config/chattrigger/`・v0.1 `rules`・v0.2 `activeProfile`・`CT1:`）の読み込みは消さない。
+- 旧形式（1 つの JSON のプロファイルとゴミ箱・`config/chattrigger/`・v0.1 `rules`・v0.2 `activeProfile`・`CT1:`）の読み込みは消さない。
 - 利用者の操作からの読み込み（貼り付け・ドロップ・`/cue import`）は必ず `gui.ImportScreen` を通す。
   確認なしの `ConfigManager.importAsProfile` / `importFile` はゲーム内テスト用。
 - 共有コードの読み書きは `share.Decode` / `share.Encode` だけで行う。
@@ -20,6 +20,7 @@
   取ったプロファイルは必ず `gui.ImportScreen` を通す。プロファイルの `origin` は手元でだけ付ける（読み込み・エクスポート・複製で外す）。
 - Minecraft の版で形が違う API は `src/mc/<版>/` の `platform.*` だけで使う（docs/file_notes/mc-versions.md）。
   画面は `background` / `frame` を上書きし、`extractRenderState` を直接上書きしない。版を足したら全部の版でゲーム内テストを回す。
+- プロファイルのフォルダの読み書きは `config.ProfileFolder` だけで行う。読み込んでいないファイル（書き間違い・あとから置いたもの）を上書き・削除しない。
 - ルールの削除は `DeletedRules.remove` を通す（取り消しの履歴に残すため）。`rules.remove` を直接呼ばない。
 - 画面・チャットの文字列は en_us / ja_jp の両方に足す。画面は `BaseScreen.tr("<key>")`（`chatcuehud.` 付き）、
   コマンドは `Commands.tr("<key>")`（`chatcuehud.cmd.` 付き）。両方のキーと `%s` の数は `LangFilesTest` が確かめる。

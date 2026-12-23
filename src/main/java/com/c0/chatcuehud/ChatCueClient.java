@@ -65,6 +65,7 @@ public class ChatCueClient implements ClientModInitializer {
                 boolean ok = reload();
                 notify(ok ? Component.translatable("chatcuehud.msg.auto_reloaded").withStyle(ChatFormatting.GRAY)
                         : Component.translatable("chatcuehud.msg.reload_failed", ConfigManager.lastError()).withStyle(ChatFormatting.RED));
+                if (ok) notifyProblems();
             }
         });
 
@@ -91,6 +92,12 @@ public class ChatCueClient implements ClientModInitializer {
 
     public static void openLater(Screen screen) {
         pendingScreen = screen;
+    }
+
+    /** 読めずに飛ばしたファイルを 1 件ずつチャットに出す（多すぎるときは先頭だけ）。 */
+    public static void notifyProblems() {
+        ConfigManager.problems().stream().limit(5).forEach(p ->
+                notify(Component.translatable("chatcuehud.msg.file_skipped", p).withStyle(ChatFormatting.RED)));
     }
 
     public static void notify(Component msg) {

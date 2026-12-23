@@ -2,7 +2,7 @@ package com.c0.chatcuehud.config;
 
 import java.util.List;
 
-/** Global settings: config/chatcuehud/config.json. Rules live in profiles/<name>.json. */
+/** Global settings: config/chatcuehud/config.json. Rules live in profiles/<name>/. */
 public class TriggerConfig {
     /** Master switch (also toggled by /cue on|off). */
     public boolean enabled = true;

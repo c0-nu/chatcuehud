@@ -5,13 +5,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
-/** ゴミ箱のファイル名を読む。形の違うファイル（利用者が手で置いたものなど）は空。 */
+/** ゴミ箱のフォルダ名（と、1 つの JSON だった頃の {@code .json} 付きのファイル名）を読む。形の違うファイル（利用者が手で置いたものなど）は空。 */
 public final class Parse {
     private Parse() {}
 
     public static Optional<Entry> apply(String fileName, ZoneId zone) {
-        if (!fileName.endsWith(".json")) return Optional.empty();
-        String stem = fileName.substring(0, fileName.length() - 5);
+        String stem = fileName.endsWith(".json") ? fileName.substring(0, fileName.length() - 5) : fileName;
         int at = stem.lastIndexOf(Format.SEPARATOR);
         if (at <= 0) return Optional.empty();
         try {

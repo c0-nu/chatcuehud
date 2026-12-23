@@ -96,6 +96,7 @@
   "chatcuehud.cmd.help.6": "/cue export <profile> [rule]   /cue import [new name]",
   "chatcuehud.cmd.help.7": "/cue test <text>  /cue hide <id>  /cue clear  /cue undo  /cue on|off  /cue reload  /cue folder",
   "chatcuehud.msg.auto_reloaded": "Settings reloaded automatically",
+  "chatcuehud.msg.file_skipped": "Skipped a file that can't be read: %s",
   "chatcuehud.msg.reload_failed": "Could not load the settings: %s",
   "chatcuehud.profiles.title": "Chat Cue HUD  §7(client-only, display-only)",
   "chatcuehud.profiles.new_name": "New profile name",

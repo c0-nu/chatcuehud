@@ -17,7 +17,10 @@ MOD本体には既定のルールが入っていません。ルールは**プロ
 ```
 .minecraft/config/chatcuehud/
   config.json            全体設定（enabled, autoReload, regexTimeLimitMs, simpleEditor, onlineConsent）
-  profiles/<名前>.json   プロファイル（ルールのまとまり）。ファイル名がプロファイル名
+  profiles/<名前>/       プロファイル（ルールのまとまり）。フォルダ名がプロファイル名
+    profile.json         ON/OFF・説明・サーバー・ルールの順番（order）
+    rules/<ルール>.json  ルール1つにつき1ファイル
+  converted/             1つのJSONだったプロファイルを、フォルダに変換したあとの元ファイル
   images/                表示に使うPNG
   exports/               エクスポートしたファイル
   trash/                 削除したプロファイル（30日たつと自動で完全に削除）
@@ -25,6 +28,11 @@ MOD本体には既定のルールが入っていません。ルールは**プロ
 
 動作確認用のサンプルはこのリポジトリの [examples/profiles/sample.json](examples/profiles/sample.json) です。
 `profiles/` にコピーするか、設定画面にドラッグ＆ドロップすると使えます。
+
+- `rules/` にファイルを置けばルールが増え、消せば減ります。`name` を省くとファイル名がルール名になります。
+- 判定する順番は `profile.json` の `order`（`.json` を除いたファイル名）です。書いていないファイルは最後に名前順で足します。
+- 書き間違えて読めないルールは、そのファイルだけ飛ばして知らせます。残りのルールは動きます。
+- `profiles/` に1つのJSONのプロファイルを置くと、自動でフォルダに変換します。共有コードとエクスポートは1つのJSONのままです。
 
 ゲームごとのプロファイルは、みんなで増やすプロファイル集
 [c0-nu/chatcuehud-profiles](https://github.com/c0-nu/chatcuehud-profiles) にあります（CC0。プルリクエストで投稿できます）。

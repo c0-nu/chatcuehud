@@ -1,10 +1,15 @@
 package com.c0.chatcuehud.config;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
-/** One set of rules: config/chatcuehud/profiles/<name>.json. Any number can be on at once. */
+/** One set of rules: config/chatcuehud/profiles/<name>/ (see ProfileFolder). Any number can be on at once. */
 public class Profile {
+    /** 保存してあるルール 1 つ分の名前と中身。 */
+    record Saved(String name, String json) {}
+
     /** Manual on/off switch. */
     public boolean enabled = true;
     public String description = "";
@@ -18,4 +23,9 @@ public class Profile {
     public String exportName = null;
     /** オンラインの一覧から入れたときだけ付く取得元。無ければ null（今までと同じ）。 */
     public Origin origin = null;
+    /**
+     * フォルダに保存してあるルールのファイル名 → 最後に読み書きした中身（ルールの順）。JSON には書かない。
+     * 変わったものだけを書き、読み込んでいないファイルに触らないために使う。
+     */
+    final transient Map<String, Saved> files = new LinkedHashMap<>();
 }

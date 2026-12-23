@@ -86,6 +86,7 @@ public final class Commands {
                     boolean ok = ChatCueClient.reload();
                     ok(c, ok ? tr("reloaded", ConfigManager.profiles().size())
                             : tr("reload_failed", ConfigManager.lastError()), ok);
+                    if (ok) ChatCueClient.notifyProblems();
                     return ok ? 1 : 0;
                 }))
                 .then(literal("list").executes(Commands::list))

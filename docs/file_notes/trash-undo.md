@@ -12,8 +12,8 @@
 
 | ファイル | 公開する関数 | 中身 |
 | --- | --- | --- |
-| `trash/Format` | `apply(profile, Instant, ZoneId) → String` | `<名前>@<yyyyMMdd-HHmmss-SSS>.json`。名前に `@` は使えないので区切りが曖昧にならない |
-| `trash/Parse` | `apply(fileName, ZoneId) → Optional<Entry>` | `Format` の逆。形の違うファイルは無視（勝手に消さない） |
+| `trash/Format` | `apply(profile, Instant, ZoneId) → String` | `<名前>@<yyyyMMdd-HHmmss-SSS>`（フォルダ名）。名前に `@` は使えないので区切りが曖昧にならない |
+| `trash/Parse` | `apply(fileName, ZoneId) → Optional<Entry>` | `Format` の逆。1 つの JSON だった頃の `.json` 付きも読む。形の違うファイルは無視（勝手に消さない） |
 | `trash/Expired` | `apply(entries, now) → List<Entry>` | `KEEP`（30 日）を過ぎたもの |
 | `trash/Entry` | （データ） | record |
 | `undo/History` | `pushed` / `latest` / `without` | 新しい順、最大 20 件 |
@@ -29,8 +29,8 @@
 ## 流れ
 
 ```
-プロファイル削除: PROFILES の中身を trash/<Format> へ書く → profiles/ のファイルを消す → PROFILES から外す
-戻す:           trash/ のファイルを読む → uniqueProfileName → profiles/ へ書く → trash/ のファイルを消す
+プロファイル削除: profiles/<名前>/ を trash/<Format> へフォルダごと移す → PROFILES から外す
+戻す:           trash/ のフォルダを読む → uniqueProfileName → profiles/ へ移す（古い .json は読んでフォルダに書く）
 期限切れ:       load() の最初に Expired.apply(trashEntries(), now) を purgeTrash
 ルール削除:     DeletedRules.remove → 一覧から外す → History.pushed(複製, 位置) → 保存
 取り消し:       DeletedRules.restore → Reinsert.apply → History.without → 保存

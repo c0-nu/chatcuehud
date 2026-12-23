@@ -96,6 +96,7 @@
   "chatcuehud.cmd.help.6": "/cue export <プロファイル> [ルール]   /cue import [新しい名前]",
   "chatcuehud.cmd.help.7": "/cue test <文字列>  /cue hide <id>  /cue clear  /cue undo  /cue on|off  /cue reload  /cue folder",
   "chatcuehud.msg.auto_reloaded": "設定を自動リロードしました",
+  "chatcuehud.msg.file_skipped": "読めないファイルを飛ばしました: %s",
   "chatcuehud.msg.reload_failed": "設定の読み込みに失敗: %s",
   "chatcuehud.profiles.title": "Chat Cue HUD  §7（クライアント専用・表示のみ）",
   "chatcuehud.profiles.new_name": "新しいプロファイル名",

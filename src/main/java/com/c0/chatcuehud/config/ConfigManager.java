@@ -19,6 +19,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,6 +54,7 @@ public final class ConfigManager {
     private static final Map<String, Profile> PROFILES = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private static String diskSignature = "";
     private static String lastError = null;
+    private static List<String> problems = List.of();
 
     private ConfigManager() {}
 
@@ -86,8 +89,13 @@ public final class ConfigManager {
         return dir().resolve("trash");
     }
 
-    public static Path profileFile(String name) {
-        return profilesDir().resolve(name + ".json");
+    /** 1 つの JSON だった頃のプロファイルを、フォルダに変換したあとの元ファイルの置き場所。 */
+    public static Path convertedDir() {
+        return dir().resolve("converted");
+    }
+
+    public static Path profileDir(String name) {
+        return profilesDir().resolve(name);
     }
 
     // ---------------------------------------------------------------- state
@@ -111,6 +119,11 @@ public final class ConfigManager {
 
     public static String lastError() {
         return lastError;
+    }
+
+    /** 最後の読み込みで読めずに飛ばしたファイルと理由。 */
+    public static List<String> problems() {
+        return problems;
     }
 
     /** True if the profile is switched on and allowed on the current server. */
@@ -159,26 +172,23 @@ public final class ConfigManager {
                 // v0.1: rules inside config.json
                 Profile migrated = new Profile();
                 migrated.rules = loaded.rules;
-                if (Files.notExists(profileFile("default"))) write(profileFile("default"), migrated);
+                if (Files.notExists(profileDir("default"))) ProfileFolder.write(profileDir("default"), normalize(migrated));
             }
+            List<String> skipped = new ArrayList<>(convertSingleFiles());
             Map<String, Profile> fresh = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             try (Stream<Path> files = Files.list(profilesDir())) {
                 for (Path f : files.sorted().toList()) {
-                    String fn = f.getFileName().toString();
-                    if (!fn.endsWith(".json")) continue;
-                    String name = fn.substring(0, fn.length() - 5);
-                    try {
-                        fresh.put(name, normalize(read(f, Profile.class)));
-                    } catch (Exception e) {
-                        throw new IOException(fn + ": " + e.getMessage(), e);
-                    }
+                    if (!ProfileFolder.isProfile(f)) continue;
+                    var read = ProfileFolder.read(f);
+                    read.profile().ifPresent(p -> fresh.put(f.getFileName().toString(), p));
+                    skipped.addAll(read.problems());
                 }
             }
             if (loaded.activeProfile != null) {
                 // v0.2: only one profile was active. Keep that behaviour once.
                 for (var e : fresh.entrySet()) {
                     e.getValue().enabled = e.getKey().equalsIgnoreCase(loaded.activeProfile);
-                    write(profileFile(e.getKey()), e.getValue());
+                    ProfileFolder.write(profileDir(e.getKey()), e.getValue());
                 }
             }
             loaded.rules = null;
@@ -189,6 +199,8 @@ public final class ConfigManager {
             PROFILES.putAll(fresh);
             refreshSignature();
             lastError = null;
+            problems = List.copyOf(skipped);
+            problems.forEach(p -> ChatCueClient.LOGGER.warn("Skipped {}", p));
             ChatCueClient.LOGGER.info("Loaded {} profile(s)", PROFILES.size());
             return true;
         } catch (Exception e) {
@@ -198,6 +210,41 @@ public final class ConfigManager {
             ChatCueClient.LOGGER.error("Failed to load Chat Cue HUD config", e);
             return false;
         }
+    }
+
+    /**
+     * profiles/ にある 1 つの JSON（0.4.0 までの形・手で置いたもの）をフォルダに変換し、元のファイルは converted/ へ移す。
+     * 途中で止まっても半端なプロファイルが残らないよう、別の場所で作ってから移す。読めなかったものと理由を返す。
+     */
+    private static List<String> convertSingleFiles() throws IOException {
+        List<Path> singles;
+        try (Stream<Path> files = Files.list(profilesDir())) {
+            singles = files.filter(f -> Files.isRegularFile(f) && f.getFileName().toString().endsWith(".json")).sorted().toList();
+        }
+        List<String> failed = new ArrayList<>();
+        Path work = dir().resolve(".converting");
+        for (Path f : singles) {
+            String fn = f.getFileName().toString();
+            try {
+                Profile p = normalize(read(f, Profile.class));
+                String base = fn.substring(0, fn.length() - 5);
+                ProfileFolder.delete(work);
+                ProfileFolder.write(work, p);
+                Files.move(work, profileDir(free(base, n -> Files.exists(profileDir(n)))));
+                Files.createDirectories(convertedDir());
+                Files.move(f, convertedDir().resolve(free(base, n -> Files.exists(convertedDir().resolve(n + ".json"))) + ".json"));
+                ChatCueClient.LOGGER.info("Converted profile {} to a folder", fn);
+            } catch (IOException | JsonParseException e) {
+                failed.add(fn + ": " + e.getMessage());
+            }
+        }
+        return failed;
+    }
+
+    private static String free(String base, Predicate<String> used) {
+        String name = base;
+        for (int i = 2; used.test(name); i++) name = base + "-" + i;
+        return name;
     }
 
     /** Copies the v0.1/v0.2 folder (config/chattrigger) the first time. */
@@ -234,14 +281,14 @@ public final class ConfigManager {
         try {
             if (Files.exists(file())) sb.append(Files.getLastModifiedTime(file()).toMillis()).append(';');
             if (Files.isDirectory(profilesDir())) {
-                try (Stream<Path> files = Files.list(profilesDir())) {
+                try (Stream<Path> files = Files.walk(profilesDir(), 3)) {
                     for (Path f : files.sorted().toList()) {
-                        sb.append(f.getFileName()).append('@').append(Files.getLastModifiedTime(f).toMillis())
+                        sb.append(profilesDir().relativize(f)).append('@').append(Files.getLastModifiedTime(f).toMillis())
                                 .append('#').append(Files.size(f)).append(';');
                     }
                 }
             }
-        } catch (IOException ignored) {}
+        } catch (IOException | UncheckedIOException ignored) {} // 見ている間に消えたファイルなど
         return sb.toString();
     }
 
@@ -257,20 +304,23 @@ public final class ConfigManager {
     public static void saveProfile(String name) {
         Profile p = PROFILES.get(name);
         if (p == null) return;
+        // 外で変えられたファイルがまだ読み込まれていなければ、次の自動リロードで読むよう印を更新しない。
+        boolean changedOutside = changedOnDisk();
         try {
-            write(profileFile(name), p);
+            ProfileFolder.write(profileDir(name), p);
         } catch (IOException e) {
             ChatCueClient.LOGGER.error("Failed to save profile {}", name, e);
         }
-        refreshSignature();
+        if (!changedOutside) refreshSignature();
     }
 
     // ---------------------------------------------------------------- profiles
 
     public static boolean createProfile(String name, Profile content) {
-        if (!isValidProfileName(name) || PROFILES.containsKey(name) || Files.exists(profileFile(name))) return false;
+        if (!isValidProfileName(name) || PROFILES.containsKey(name) || Files.exists(profileDir(name))) return false;
         Profile p = normalize(content == null ? new Profile() : content);
         p.exportName = null;
+        p.files.clear();
         PROFILES.put(name, p);
         saveProfile(name);
         return true;
@@ -297,8 +347,14 @@ public final class ConfigManager {
         Profile p = PROFILES.get(name);
         if (p == null) return false;
         try {
-            write(trashDir().resolve(Format.apply(name, Instant.now(), ZoneId.systemDefault())), p);
-            Files.deleteIfExists(profileFile(name));
+            Files.createDirectories(trashDir());
+            Path to = trashDir().resolve(Format.apply(name, Instant.now(), ZoneId.systemDefault()));
+            // 読めなかったルールのファイルも一緒に残るよう、フォルダごと移す。
+            if (Files.exists(profileDir(name))) {
+                Files.move(profileDir(name), to);
+            } else {
+                ProfileFolder.write(to, copy(p));
+            }
         } catch (IOException e) {
             ChatCueClient.LOGGER.error("Failed to move profile {} to the trash", name, e);
             return false;
@@ -328,12 +384,19 @@ public final class ConfigManager {
     public static Optional<String> restoreProfile(Entry entry) {
         Path f = trashDir().resolve(entry.fileName());
         try {
-            Profile p = read(f, Profile.class);
-            if (p == null) return Optional.empty();
             String name = uniqueProfileName(entry.profile());
-            Profile restored = normalize(p);
-            write(profileFile(name), restored);
-            Files.deleteIfExists(f);
+            Profile restored;
+            if (Files.isDirectory(f)) {
+                Optional<Profile> p = ProfileFolder.read(f).profile();
+                if (p.isEmpty()) return Optional.empty();
+                restored = p.get();
+                Files.move(f, profileDir(name));
+            } else {
+                // 1 つの JSON だった頃に捨てたもの。
+                restored = normalize(read(f, Profile.class));
+                ProfileFolder.write(profileDir(name), restored);
+                Files.deleteIfExists(f);
+            }
             PROFILES.put(name, restored);
             refreshSignature();
             return Optional.of(name);
@@ -346,7 +409,7 @@ public final class ConfigManager {
     /** Deletes a trashed profile for good. */
     public static boolean purgeTrash(Entry entry) {
         try {
-            Files.deleteIfExists(trashDir().resolve(entry.fileName()));
+            ProfileFolder.delete(trashDir().resolve(entry.fileName()));
             return true;
         } catch (IOException e) {
             ChatCueClient.LOGGER.error("Failed to delete {}", entry.fileName(), e);
@@ -356,10 +419,11 @@ public final class ConfigManager {
 
     public static boolean renameProfile(String from, String to) {
         Profile p = PROFILES.get(from);
-        if (p == null || !isValidProfileName(to) || PROFILES.containsKey(to)) return false;
+        if (p == null || !isValidProfileName(to) || PROFILES.containsKey(to) || Files.exists(profileDir(to))) return false;
         try {
-            Files.deleteIfExists(profileFile(from));
+            Files.move(profileDir(from), profileDir(to));
         } catch (IOException e) {
+            ChatCueClient.LOGGER.error("Failed to rename profile {}", from, e);
             return false;
         }
         PROFILES.remove(from);
@@ -374,7 +438,7 @@ public final class ConfigManager {
         if (b.isEmpty() || b.startsWith(".")) b = "imported";
         if (b.length() > 40) b = b.substring(0, 40);
         String name = b;
-        for (int i = 2; PROFILES.containsKey(name) || Files.exists(profileFile(name)); i++) name = b + "-" + i;
+        for (int i = 2; PROFILES.containsKey(name) || Files.exists(profileDir(name)); i++) name = b + "-" + i;
         return name;
     }
 
@@ -465,7 +529,7 @@ public final class ConfigManager {
 
     // ---------------------------------------------------------------- helpers
 
-    private static Profile normalize(Profile p) {
+    static Profile normalize(Profile p) {
         if (p == null) p = new Profile();
         if (p.rules == null) p.rules = new ArrayList<>();
         p.rules.removeIf(Objects::isNull);

@@ -17,8 +17,10 @@ class TrashTest {
     @Test
     void fileNameRoundTrip() {
         String fn = Format.apply("hypixel-healer.v2", T, TOKYO);
-        assertEquals("hypixel-healer.v2@20261209-161341-123.json", fn);
+        assertEquals("hypixel-healer.v2@20261209-161341-123", fn);
         assertEquals(Optional.of(new Entry("hypixel-healer.v2", T, fn)), Parse.apply(fn, TOKYO));
+        // 1 つの JSON だった頃に捨てたもの。
+        assertEquals(Optional.of(new Entry("hypixel-healer.v2", T, fn + ".json")), Parse.apply(fn + ".json", TOKYO));
     }
 
     @Test
